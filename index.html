@@ -93,6 +93,13 @@
   .leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:8px}
   .leyenda i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px}
   .print-only{display:none}
+  .narrativa textarea{min-height:150px}
+  .narrativa textarea.corta{min-height:96px}
+  .ayuda-edit{font-size:12px;color:var(--suave);margin:2px 0 0;line-height:1.5}
+  details.anexo{border:1px dashed var(--borde);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+  details.anexo summary{cursor:pointer;font-weight:700;color:var(--vino);font-size:14px}
+  details.anexo .tarjeta{border:0;padding:10px 0 0;margin:0}
+  @media print{ details.anexo{display:none !important} }
   .nuevo-link{border-top:1px solid var(--borde);margin-top:16px;padding-top:14px}
   .nuevo-link h2{margin-bottom:4px}
   .nuevo-link label{display:block;font-size:12px;font-weight:700;color:var(--suave);
@@ -118,6 +125,10 @@
     .print-only{display:block;white-space:pre-wrap;font-size:15px;line-height:1.55;
       border:1px solid var(--borde);border-radius:12px;padding:12px;min-height:40px}
     .tarjeta,.pronostico,.alertas{break-inside:avoid}
+    .narrativa{border:0;padding:0}
+    .narrativa h3{display:none}
+    label.editable{font-size:15px;margin-top:18px}
+    .print-only{border:0;padding:0;min-height:0}
   }
 </style>
 </head>
@@ -455,7 +466,384 @@ function graficaEvolucion(respuestas){
   return svg;
 }
 
-/* ---------- secciones de respuestas ---------- */
+
+/* ============================================================
+   Nota narrativa automática (estilo historia clínica NS+)
+   Redacta en prosa profesional SOLO desde el cuestionario.
+   Si falta un dato, la frase se omite; nada se inventa.
+   Jonathan edita lo indispensable y el texto editado se guarda.
+   ============================================================ */
+function txt(resp, clave){
+  var v = campo(resp, clave);
+  return esNegativo(v) ? '' : v.replace(/\s+/g,' ').trim();
+}
+function minusculaInicial(t){
+  return t ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+}
+function sinPuntoFinal(t){ return t.replace(/[.\s]+$/,''); }
+function unirFrases(frases){
+  return frases.filter(Boolean).map(function(f){
+    f = f.trim();
+    return /[.!?…]$/.test(f) ? f : f + '.';
+  }).join(' ');
+}
+function nivelEscala(v){
+  if (v === null) return '';
+  if (v >= 8) return 'alto';
+  if (v >= 6) return 'bueno';
+  if (v >= 4) return 'moderado';
+  return 'bajo';
+}
+
+/* 1) Nota de evolución del periodo, en párrafos. */
+function notaEvolucion(resp, previa, paciente){
+  var parrafos = [];
+  var tipo = (campo(resp,'tipo') || 'seguimiento').toLowerCase();
+  var semana = txt(resp,'semana');
+  var apego = numero(resp,'apego'), dias = numero(resp,'diasApego');
+  var gusto = numero(resp,'gusto');
+
+  var p1 = [];
+  p1.push('En este periodo de seguimiento ' + tipo +
+    (semana ? ' (' + minusculaInicial(sinPuntoFinal(semana)) + ')' : '') +
+    ', el paciente reporta un apego al plan de ' +
+    (apego !== null ? apego + '/10, nivel ' + nivelEscala(apego) : 'sin dato') +
+    (dias !== null ? ', con ' + dias + ' de 7 días de plan casi completo' : ''));
+  if (gusto !== null)
+    p1.push('El gusto por el plan se ubica en ' + gusto + '/10');
+  var comidaDificil = txt(resp,'comidaDificil');
+  if (comidaDificil && normalizar(comidaDificil) !== 'ninguna')
+    p1.push('El tiempo de comida que más se le dificultó fue ' +
+      minusculaInicial(sinPuntoFinal(comidaDificil)));
+  else if (comidaDificil)
+    p1.push('No refiere un tiempo de comida especialmente difícil');
+  var ayudo = txt(resp,'ayudo');
+  if (ayudo) p1.push('Refiere que le ayudó a apegarse: ' +
+    minusculaInicial(sinPuntoFinal(ayudo)));
+  parrafos.push(unirFrases(p1));
+
+  var p2 = [];
+  var hambre = txt(resp,'hambre');
+  if (hambre) p2.push('El hambre durante el periodo fue ' +
+    minusculaInicial(sinPuntoFinal(hambre)));
+  var antojos = txt(resp,'antojos');
+  if (antojos) p2.push('Reporta antojos: ' + minusculaInicial(sinPuntoFinal(antojos)));
+  var detonantes = txt(resp,'detonantes');
+  if (detonantes) p2.push('Como detonantes de antojos o desvíos identifica ' +
+    minusculaInicial(sinPuntoFinal(detonantes)));
+  var momento = txt(resp,'momento');
+  if (momento) p2.push('Describe el momento concreto así: ' +
+    minusculaInicial(sinPuntoFinal(momento)));
+  var gustaron = txt(resp,'gustaron');
+  if (gustaron) p2.push('Lo que más le gustó del plan fue ' +
+    minusculaInicial(sinPuntoFinal(gustaron)));
+  var noGustaron = txt(resp,'noGustaron');
+  if (noGustaron) p2.push('No quiere repetir ' +
+    minusculaInicial(sinPuntoFinal(noGustaron)));
+  var cambiar = txt(resp,'cambiar');
+  if (cambiar) p2.push('Solicita cambiar o sustituir ' +
+    minusculaInicial(sinPuntoFinal(cambiar)) +
+    ', a valorar en la revisión del plan');
+  var relacion = txt(resp,'relacion');
+  if (relacion) p2.push('Su relación con la comida en este periodo la describe como ' +
+    minusculaInicial(sinPuntoFinal(relacion)));
+  if (p2.length) parrafos.push(unirFrases(p2));
+
+  var p3 = [];
+  var digestion = txt(resp,'digestion');
+  if (digestion) p3.push(normalizar(digestion) === 'bien'
+    ? 'La digestión se mantuvo bien, sin molestias reportadas'
+    : 'En digestión refiere ' + minusculaInicial(sinPuntoFinal(digestion)));
+  var sintoma = txt(resp,'sintoma');
+  if (sintoma) p3.push('Reporta síntoma o malestar: ' +
+    minusculaInicial(sinPuntoFinal(sintoma)) +
+    '; queda marcado para valoración profesional');
+  var energia = numero(resp,'energia');
+  if (energia !== null) p3.push('La energía se reporta en ' + energia +
+    '/10, nivel ' + nivelEscala(energia));
+  var sueno = txt(resp,'sueno');
+  if (sueno){
+    var suenoTxt = {bien:'bueno', regular:'regular', mal:'malo'}[normalizar(sueno)] ||
+      minusculaInicial(sinPuntoFinal(sueno));
+    p3.push('El sueño fue ' + suenoTxt);
+  }
+  var diasAct = numero(resp,'diasActividad');
+  var actividad = txt(resp,'actividad');
+  if (diasAct !== null || actividad)
+    p3.push('Realizó actividad física' +
+      (diasAct !== null ? ' ' + diasAct + ' día(s) en el periodo' : '') +
+      (actividad ? ' (' + minusculaInicial(sinPuntoFinal(actividad)) + ')' : ''));
+  var agua = txt(resp,'agua');
+  if (agua) p3.push('El consumo de agua lo califica como ' +
+    minusculaInicial(sinPuntoFinal(agua)));
+  var peso = numero(resp,'peso');
+  if (peso !== null){
+    var dPeso = previa ? delta(resp, previa, 'peso') : null;
+    p3.push('Peso autorreportado de ' + peso + ' kg' +
+      (dPeso !== null && dPeso !== 0
+        ? ' (' + (dPeso > 0 ? '+' : '') + dPeso + ' kg vs. el periodo anterior)'
+        : dPeso === 0 ? ' (sin cambio vs. el periodo anterior)' : ''));
+  }
+  var cuerpo = txt(resp,'cuerpo');
+  if (cuerpo) p3.push('Con su cuerpo se sintió ' +
+    minusculaInicial(sinPuntoFinal(cuerpo)));
+  var cambios = txt(resp,'cambios');
+  if (cambios && normalizar(cambios).indexOf('aun no noto') < 0)
+    p3.push('Entre los cambios que nota refiere ' +
+      minusculaInicial(sinPuntoFinal(cambios)));
+  else if (cambios)
+    p3.push('Aún no nota cambios, según su autorreporte');
+  var ilusion = txt(resp,'ilusion');
+  if (ilusion) p3.push('El cambio que más ilusión le hizo fue ' +
+    minusculaInicial(sinPuntoFinal(ilusion)));
+  if (p3.length) parrafos.push(unirFrases(p3));
+
+  var p4 = [];
+  var motivacion = numero(resp,'motivacion');
+  var confianza = numero(resp,'confianza');
+  var satisfaccion = numero(resp,'satisfaccion');
+  var estres = numero(resp,'estres');
+  var escalasMente = [];
+  if (motivacion !== null) escalasMente.push('motivación ' + motivacion + '/10');
+  if (confianza !== null) escalasMente.push('confianza para continuar ' + confianza + '/10');
+  if (satisfaccion !== null) escalasMente.push('satisfacción con su avance ' + satisfaccion + '/10');
+  if (estres !== null) escalasMente.push('estrés ' + estres + '/10');
+  if (escalasMente.length)
+    p4.push('En el plano motivacional reporta ' + escalasMente.join(', '));
+  var animo = txt(resp,'animo');
+  if (animo) p4.push('Su estado de ánimo y estrés lo describe así: ' +
+    minusculaInicial(sinPuntoFinal(animo)));
+  var apoyo = txt(resp,'apoyo');
+  if (apoyo) p4.push('El apoyo de su entorno fue ' +
+    minusculaInicial(sinPuntoFinal(apoyo)));
+  var detalleApoyo = txt(resp,'detalleApoyo');
+  if (detalleApoyo) p4.push('Detalla ese apoyo como ' +
+    minusculaInicial(sinPuntoFinal(detalleApoyo)));
+  var obstaculo = txt(resp,'obstaculo');
+  if (obstaculo) p4.push('Identifica como mayor obstáculo ' +
+    minusculaInicial(sinPuntoFinal(obstaculo)));
+  var logro = txt(resp,'logro');
+  if (logro) p4.push('Como logro del periodo destaca ' +
+    minusculaInicial(sinPuntoFinal(logro)));
+  if (p4.length) parrafos.push(unirFrases(p4));
+
+  var p5 = [];
+  var habitos = txt(resp,'habitos');
+  if (habitos) p5.push('Los hábitos que más interfieren con su plan son ' +
+    minusculaInicial(sinPuntoFinal(habitos)));
+  var familia = txt(resp,'familia');
+  if (familia) p5.push('Al comer con familia refiere que ' +
+    minusculaInicial(sinPuntoFinal(familia)));
+  var estFamilia = txt(resp,'estrategiaFamilia');
+  if (estFamilia) p5.push('Su estrategia en familia es ' +
+    minusculaInicial(sinPuntoFinal(estFamilia)));
+  var amigos = txt(resp,'amigos');
+  if (amigos) p5.push('Con amigos y en eventos refiere que ' +
+    minusculaInicial(sinPuntoFinal(amigos)));
+  var estAmigos = txt(resp,'estrategiaAmigos');
+  if (estAmigos) p5.push('Su estrategia en ese contexto es ' +
+    minusculaInicial(sinPuntoFinal(estAmigos)));
+  var rapidaF = txt(resp,'rapidaFrecuencia');
+  var rapidaQ = txt(resp,'rapidaQue');
+  if (rapidaF || rapidaQ)
+    p5.push('La comida rápida o de calle aparece ' +
+      (rapidaF ? minusculaInicial(sinPuntoFinal(rapidaF)) : 'sin frecuencia reportada') +
+      (rapidaQ ? ', y suele pedir ' + minusculaInicial(sinPuntoFinal(rapidaQ)) : ''));
+  var estRapida = txt(resp,'estrategiaRapida');
+  if (estRapida) p5.push('Su estrategia para la comida rápida es ' +
+    minusculaInicial(sinPuntoFinal(estRapida)));
+  var ayuda = txt(resp,'ayuda');
+  if (ayuda) p5.push('Solicita ayuda profesional en ' +
+    minusculaInicial(sinPuntoFinal(ayuda)));
+  if (p5.length) parrafos.push(unirFrases(p5));
+
+  var p6 = [];
+  var meta = txt(resp,'meta');
+  if (meta) p6.push('Para el siguiente periodo se propone como meta ' +
+    minusculaInicial(sinPuntoFinal(meta)));
+  var compromiso = txt(resp,'compromiso');
+  if (compromiso) p6.push('Su compromiso declarado es ' +
+    minusculaInicial(sinPuntoFinal(compromiso)));
+  var planB = txt(resp,'planB');
+  if (planB) p6.push('Ante su obstáculo principal plantea como plan B ' +
+    minusculaInicial(sinPuntoFinal(planB)));
+  var ajustar = txt(resp,'ajustar');
+  if (ajustar) p6.push('Pide ajustar ' + minusculaInicial(sinPuntoFinal(ajustar)));
+  var pregunta = txt(resp,'pregunta');
+  if (pregunta) p6.push('Deja una pregunta para el Lic. Jonathan: «' +
+    sinPuntoFinal(pregunta) + '»');
+  var psicologa = txt(resp,'psicologa');
+  if (psicologa) p6.push('Con su psicóloga/o quiere trabajar ' +
+    minusculaInicial(sinPuntoFinal(psicologa)));
+  var algoMas = txt(resp,'algoMas');
+  if (algoMas) p6.push('Agrega antes de la consulta: ' +
+    minusculaInicial(sinPuntoFinal(algoMas)));
+  if (p6.length) parrafos.push(unirFrases(p6));
+
+  return parrafos.join('\n\n');
+}
+
+/* 2) Comparación con el periodo anterior, en prosa con cifras. */
+function comparacionProsa(resp, previa){
+  if (!previa)
+    return 'Este es el primer informe de seguimiento registrado de este ' +
+      'paciente, por lo que todavía no hay periodo anterior para comparar. ' +
+      'A partir del siguiente informe, aquí se redactará automáticamente ' +
+      'qué subió, qué bajó y qué se mantuvo.';
+  var frases = [];
+  var pares = [
+    ['apego','el apego al plan','/10',false],
+    ['diasApego','los días de plan casi completo',' de 7',true],
+    ['gusto','el gusto por el plan','/10',false],
+    ['motivacion','la motivación','/10',false],
+    ['confianza','la confianza para continuar','/10',false],
+    ['satisfaccion','la satisfacción con su avance','/10',false],
+    ['energia','la energía','/10',false],['estres','el estrés','/10',false],
+    ['diasActividad','los días de actividad física','',true]
+  ];
+  pares.forEach(function(par){
+    var a = numero(resp, par[0]), b = numero(previa, par[0]);
+    if (a === null || b === null) return;
+    var d = Math.round((a - b) * 10) / 10;
+    var plural = par[3];
+    if (d > 0) frases.push(par[1] + (plural ? ' subieron' : ' subió') +
+      ' de ' + b + ' a ' + a + par[2] + ' (+' + d + ')');
+    else if (d < 0) frases.push(par[1] + (plural ? ' bajaron' : ' bajó') +
+      ' de ' + b + ' a ' + a + par[2] + ' (' + d + ')');
+    else frases.push(par[1] + (plural ? ' se mantuvieron' : ' se mantuvo') +
+      ' en ' + a + par[2]);
+  });
+  var pesoA = numero(resp,'peso'), pesoB = numero(previa,'peso');
+  if (pesoA !== null && pesoB !== null){
+    var dp = Math.round((pesoA - pesoB) * 10) / 10;
+    if (dp !== 0) frases.push('el peso autorreportado pasó de ' + pesoB +
+      ' a ' + pesoA + ' kg (' + (dp > 0 ? '+' : '') + dp + ' kg)');
+    else frases.push('el peso autorreportado se mantuvo en ' + pesoA + ' kg');
+  }
+  if (!frases.length)
+    return 'Sin datos comparables con el periodo anterior (faltan escalas ' +
+      'en uno de los dos informes).';
+  var texto = 'Comparado con el informe anterior (' +
+    fechaCorta(previa.timestamp) + '), ' + frases.join('; ') + '.';
+  var dApego = delta(resp, previa, 'apego');
+  var dMot = delta(resp, previa, 'motivacion');
+  if (dApego !== null && dApego >= 1)
+    texto += ' La tendencia del apego es de mejora, señal de que las ' +
+      'estrategias del periodo anterior están funcionando.';
+  else if (dApego !== null && dApego <= -1)
+    texto += ' La caída del apego amerita revisar qué cambió en su ' +
+      'contexto antes de exigir el mismo nivel el siguiente periodo.';
+  else if (dApego === 0)
+    texto += ' El apego se sostiene estable entre periodos.';
+  if (dMot !== null && dMot <= -2)
+    texto += ' Ojo: la motivación cayó de forma importante; conviene ' +
+      'reforzar el sentido del proceso en la próxima consulta.';
+  return texto;
+}
+
+/* 3) Pronóstico redactado (banda + factores en prosa). */
+function pronosticoRedactado(resp, previa, pron){
+  if (!pron)
+    return 'Sin escalas suficientes en el cuestionario para redactar un ' +
+      'pronóstico de continuidad; se completa en consulta.';
+  var texto = 'Pronóstico de continuidad: ' + pron.banda.toLowerCase() +
+    ', con un índice de ' + pron.indice + '/10 calculado de su ' +
+    'autorreporte (' + pron.cobertura + '). ' + pron.texto;
+  if (pron.factores.length){
+    var limpios = pron.factores.map(function(f){
+      return minusculaInicial(sinPuntoFinal(
+        f.replace(/^[➕➖📈📉]\s*/,'')));
+    });
+    texto += ' A favor y en contra se observa que ' + limpios.join('; ') + '.';
+  }
+  texto += ' Este pronóstico es una lectura del cuestionario, no un ' +
+    'diagnóstico clínico, y queda sujeto a la validación de Jonathan.';
+  return texto;
+}
+
+/* 4) Nota profesional automática, en voz de Jonathan, editable. */
+function notaProfesionalAuto(resp, previa, pron, paciente){
+  var nombre = (paciente && paciente.nombre) ? paciente.nombre.split(' ')[0] : '';
+  var apego = numero(resp,'apego');
+  var logro = txt(resp,'logro');
+  var obstaculo = txt(resp,'obstaculo');
+  var meta = txt(resp,'meta');
+  var sintoma = txt(resp,'sintoma');
+  var frases = [];
+  var apertura;
+  if (apego !== null && apego >= 8)
+    apertura = 'Excelente periodo' + (nombre ? ', ' + nombre : '') +
+      ': tu apego de ' + apego + '/10 muestra que el plan ya se está ' +
+      'volviendo hábito, y eso es exactamente lo que buscamos.';
+  else if (apego !== null && apego >= 6)
+    apertura = 'Buen periodo' + (nombre ? ', ' + nombre : '') +
+      ': con un apego de ' + apego + '/10 vas en buen camino; ahora toca ' +
+      'pulir los detalles que todavía se escapan.';
+  else if (apego !== null && apego >= 4)
+    apertura = 'Periodo de aprendizaje' + (nombre ? ', ' + nombre : '') +
+      ': el apego de ' + apego + '/10 nos dice dónde se está complicando ' +
+      'el plan, y eso también es avance porque ya sabemos qué ajustar.';
+  else if (apego !== null)
+    apertura = 'Sé que fue un periodo difícil' + (nombre ? ', ' + nombre : '') +
+      ', y que responder este seguimiento ya es un paso. Con un apego de ' +
+      apego + '/10 no toca exigir más, toca simplificar y renegociar metas ' +
+      'alcanzables juntos.';
+  else
+    apertura = 'Gracias por responder tu seguimiento' +
+      (nombre ? ', ' + nombre : '') + '; revisé tu periodo completo.';
+  frases.push(apertura);
+  if (logro) frases.push('Me da gusto tu logro: ' +
+    minusculaInicial(sinPuntoFinal(logro)) + '. Guárdalo como evidencia ' +
+    'de que sí puedes.');
+  if (obstaculo) frases.push('Tu mayor obstáculo fue ' +
+    minusculaInicial(sinPuntoFinal(obstaculo)) +
+    '; lo trabajamos con estrategia, no con culpa.');
+  if (sintoma) frases.push('Sobre el síntoma que reportas (' +
+    minusculaInicial(sinPuntoFinal(sintoma)) +
+    '), lo valoramos directamente; si se intensifica, escríbeme sin ' +
+    'esperar al siguiente seguimiento.');
+  if (meta) frases.push('Tu meta para el siguiente periodo —' +
+    minusculaInicial(sinPuntoFinal(meta)) +
+    '— me parece el enfoque correcto; la dejamos en los acuerdos.');
+  frases.push('Sigue así, al ritmo de la nutrición: constancia antes que perfección.');
+  return unirFrases(frases);
+}
+
+/* 5) Acuerdos automáticos desde lo que el paciente propuso. */
+function acuerdosAuto(resp){
+  var lista = [];
+  var meta = txt(resp,'meta');
+  if (meta) lista.push('Meta del periodo: ' + sinPuntoFinal(meta) + '.');
+  var compromiso = txt(resp,'compromiso');
+  if (compromiso) lista.push('Compromiso del paciente: ' +
+    sinPuntoFinal(compromiso) + '.');
+  var planB = txt(resp,'planB');
+  if (planB) lista.push('Plan B ante su obstáculo principal: ' +
+    sinPuntoFinal(planB) + '.');
+  var estFamilia = txt(resp,'estrategiaFamilia');
+  if (estFamilia) lista.push('En familia: ' + sinPuntoFinal(estFamilia) + '.');
+  var estAmigos = txt(resp,'estrategiaAmigos');
+  if (estAmigos) lista.push('Con amigos y en eventos: ' +
+    sinPuntoFinal(estAmigos) + '.');
+  var estRapida = txt(resp,'estrategiaRapida');
+  if (estRapida) lista.push('Ante comida rápida o de calle: ' +
+    sinPuntoFinal(estRapida) + '.');
+  var ajustar = txt(resp,'ajustar');
+  if (ajustar) lista.push('Ajuste solicitado, a validar por Jonathan: ' +
+    sinPuntoFinal(ajustar) + '.');
+  var cambiar = txt(resp,'cambiar');
+  if (cambiar) lista.push('Revisar sustitución de: ' +
+    sinPuntoFinal(cambiar) + '.');
+  var ayuda = txt(resp,'ayuda');
+  if (ayuda) lista.push('Apoyo profesional a brindar: ' +
+    sinPuntoFinal(ayuda) + '.');
+  if (!lista.length)
+    return 'Sin acuerdos propuestos en el cuestionario: definirlos con el ' +
+      'paciente en la próxima consulta.';
+  return lista.map(function(a,i){ return (i+1) + ') ' + a; }).join('\n');
+}
+
+/* ---------- secciones de respuestas (anexo) ---------- */
 var SECCIONES = [
   {titulo:'Alimentación y gustos', campos:[
     ['comidaDificil','Comida más difícil'],['hambre','Hambre'],
@@ -584,9 +972,17 @@ function renderInforme(){
   }).join('');
 
   var alertasLista = alertas(resp);
-  var pronTextoAuto = pron
-    ? pron.banda + ' (índice de continuidad ' + pron.indice + '/10). ' + pron.texto
-    : 'Sin escalas suficientes para pronosticar; completar en consulta.';
+  var evolucionAuto = notaEvolucion(resp, previa, p);
+  var comparacionAuto = comparacionProsa(resp, previa);
+  var pronTextoAuto = pronosticoRedactado(resp, previa, pron);
+  var notaAuto = notaProfesionalAuto(resp, previa, pron, p);
+  var acuerdosAutoTexto = acuerdosAuto(resp);
+  function bloqueEditable(id, titulo, valor, clase){
+    return '<label class="editable" for="' + id + '">' + titulo + '</label>' +
+      '<textarea id="' + id + '"' + (clase ? ' class="' + clase + '"' : '') + '>' +
+      esc(valor) + '</textarea>' +
+      '<div class="print-only" id="print-' + id + '"></div>';
+  }
 
   main.innerHTML =
     '<div class="print-only" style="border:0;padding:0 0 8px">' +
@@ -616,25 +1012,29 @@ function renderInforme(){
       }).join('') + '</div>' +
 
     (alertasLista.length
-      ? '<div class="alertas"><h3>⚠ Puntos para revisar</h3><ul>' +
+      ? '<div class="alertas no-print"><h3>⚠ Puntos para revisar (solo tú, no sale en el PDF)</h3><ul>' +
         alertasLista.map(function(a){ return '<li>' + esc(a) + '</li>'; }).join('') +
         '</ul></div>' : '') +
 
-    '<section class="tarjeta"><h3>Resumen ejecutivo</h3>' +
-      '<p style="margin:0;line-height:1.6;font-size:15px">' +
-      esc(resumenEjecutivo(resp, previa, pron)) + '</p></section>' +
-
-    '<div class="pronostico"><div class="banda">Pronóstico: ' +
-      esc(pron ? pron.banda : 'sin datos suficientes') +
-      (pron ? ' · índice ' + pron.indice + '/10' : '') + '</div>' +
-      (pron && pron.factores.length
-        ? '<ul>' + pron.factores.map(function(f){ return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>'
-        : '') +
-      '<div class="reglas">Regla transparente: índice = apego 30% + motivación 20% + ' +
-      'confianza 20% + satisfacción 10% + energía 10% + estrés invertido 10%' +
-      (pron ? ' (calculado con ' + pron.cobertura + ')' : '') +
-      '. Lectura del autorreporte del paciente, no un diagnóstico clínico; ' +
-      'Jonathan valida y puede editar el texto abajo.</div></div>' +
+    '<section class="tarjeta narrativa"><h3>Nota de informe de evolución</h3>' +
+      '<p class="ayuda-edit no-print">Texto redactado automáticamente desde el ' +
+      'cuestionario. Edita solo lo indispensable y guarda; el PDF sale con ' +
+      'esta narrativa, no con el listado de respuestas.</p>' +
+      bloqueEditable('txtEvolucion', '1) Nota de evolución del periodo',
+        edicion.evolucion || evolucionAuto) +
+      bloqueEditable('txtComparacion', '2) Comparación con el periodo anterior',
+        edicion.comparacion || comparacionAuto, 'corta') +
+      bloqueEditable('txtPronostico', '3) Pronóstico',
+        edicion.pronostico || pronTextoAuto, 'corta') +
+      bloqueEditable('txtNota', '4) Nota profesional de Jonathan',
+        edicion.nota || notaAuto, 'corta') +
+      bloqueEditable('txtAcuerdos', '5) Acuerdos para el siguiente periodo',
+        edicion.acuerdos || acuerdosAutoTexto, 'corta') +
+      '<div class="acciones no-print" style="margin-top:14px;justify-content:flex-start">' +
+        '<button type="button" class="accion" id="btnGuardar">💾 Guardar edición</button>' +
+        '<span class="guardado" id="msgGuardado">' +
+        (edicion.updatedAt ? 'Última edición guardada: ' + esc(fechaCorta(edicion.updatedAt)) : '') +
+        '</span></div></section>' +
 
     '<div class="grid2">' +
       '<section class="tarjeta"><h3>Escalas del periodo</h3>' +
@@ -645,25 +1045,10 @@ function renderInforme(){
             'evolución aparecerá a partir del segundo.</p>') + '</section>' +
     '</div>' +
 
-    SECCIONES.map(function(s){ return seccionHTML(resp, s); }).join('') +
-
-    '<section class="tarjeta"><h3>Tu edición (solo lo indispensable)</h3>' +
-      '<label class="editable" for="txtPronostico">Pronóstico (automático, editable)</label>' +
-      '<textarea id="txtPronostico">' + esc(edicion.pronostico || pronTextoAuto) + '</textarea>' +
-      '<div class="print-only" id="printPronostico"></div>' +
-      '<label class="editable" for="txtNota">Nota profesional de Jonathan</label>' +
-      '<textarea id="txtNota" placeholder="Ej.: Vas muy bien; esta semana cuidamos las cenas con tu familia…">' +
-      esc(edicion.nota || '') + '</textarea>' +
-      '<div class="print-only" id="printNota"></div>' +
-      '<label class="editable" for="txtAcuerdos">Acuerdos para el siguiente periodo</label>' +
-      '<textarea id="txtAcuerdos" placeholder="Ej.: 1)… 2)… 3)…">' +
-      esc(edicion.acuerdos || '') + '</textarea>' +
-      '<div class="print-only" id="printAcuerdos"></div>' +
-      '<div class="acciones no-print" style="margin-top:14px;justify-content:flex-start">' +
-        '<button type="button" class="accion" id="btnGuardar">💾 Guardar edición</button>' +
-        '<span class="guardado" id="msgGuardado">' +
-        (edicion.updatedAt ? 'Última edición guardada: ' + esc(fechaCorta(edicion.updatedAt)) : '') +
-        '</span></div></section>' +
+    '<details class="anexo no-print"><summary>📎 Anexo: respuestas del ' +
+      'cuestionario (solo consulta interna, no sale en el PDF)</summary>' +
+      SECCIONES.map(function(sec){ return seccionHTML(resp, sec); }).join('') +
+    '</details>' +
 
     '<div class="firma">Lic. Jonathan Martínez Martínez — Licenciado en Nutrición · ' +
     'NutriSong, Al ritmo de la nutrición · WhatsApp del consultorio 56 7007 7642</div>';
@@ -762,12 +1147,12 @@ function generarNuevoLink(){
 /* Imprimir / guardar PDF: hoja limpia NutriSong vía @media print.
    El título del documento sugiere el nombre del archivo PDF. */
 function imprimirInforme(paciente, resp){
-  document.getElementById('printPronostico').textContent =
-    document.getElementById('txtPronostico').value;
-  document.getElementById('printNota').textContent =
-    document.getElementById('txtNota').value || '—';
-  document.getElementById('printAcuerdos').textContent =
-    document.getElementById('txtAcuerdos').value || '—';
+  ['txtEvolucion','txtComparacion','txtPronostico','txtNota','txtAcuerdos']
+    .forEach(function(id){
+      var destino = document.getElementById('print-' + id);
+      if (destino) destino.textContent =
+        document.getElementById(id).value || '—';
+    });
   var tituloOriginal = document.title;
   var fecha = String(resp.timestamp).substring(0,10);
   document.title = 'Informe NutriSong - ' + paciente.nombre + ' - ' + fecha;
@@ -778,6 +1163,8 @@ function imprimirInforme(paciente, resp){
 function guardarEdicion(responseId, soloEstado){
   var msg = document.getElementById('msgGuardado');
   var edit = {
+    evolucion: document.getElementById('txtEvolucion').value,
+    comparacion: document.getElementById('txtComparacion').value,
     nota: document.getElementById('txtNota').value,
     acuerdos: document.getElementById('txtAcuerdos').value,
     pronostico: document.getElementById('txtPronostico').value,
