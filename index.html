@@ -112,6 +112,22 @@
   .aviso-link.ok{display:block;background:#d9f0e3;color:var(--ok);font-weight:700}
   .aviso-link.error{display:block;background:#fde8e8;color:var(--riesgo);font-weight:700}
   #msgLinkPersonal{align-self:center}
+  .auto-envio{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    border:1px solid var(--borde);border-radius:12px;padding:8px 10px;background:#fff}
+  .auto-envio .titulo{font-size:13px;font-weight:800;color:var(--vino)}
+  .auto-envio .nota{flex-basis:100%;font-size:12px;color:var(--suave);line-height:1.45}
+  .switch{position:relative;display:inline-block;width:46px;height:26px;flex:none}
+  .switch input{opacity:0;width:0;height:0}
+  .switch .pista{position:absolute;inset:0;background:#cfc6c2;border-radius:999px;
+    transition:.2s;cursor:pointer}
+  .switch .pista:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;
+    background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .switch input:checked + .pista{background:var(--ok)}
+  .switch input:checked + .pista:before{transform:translateX(20px)}
+  .switch input:focus-visible + .pista{outline:2px solid var(--coral);outline-offset:2px}
+  #msgAutoEnvio{font-size:12px;color:var(--suave)}
+  #msgAutoEnvio.ok{color:var(--ok);font-weight:700}
+
   @media (max-width:900px){
     .layout{grid-template-columns:1fr}
     .grid2{grid-template-columns:1fr}
@@ -1001,6 +1017,7 @@ function renderInforme(){
           }).join('') + '</select>' +
         '<button type="button" class="accion secundario" id="btnLinkPersonal">🔗 Copiar link personal</button>' +
         '<span class="aviso-link" id="msgLinkPersonal" role="status"></span>' +
+        controlAutoEnvioHTML(p, resp) +
         '<button type="button" class="accion secundario" id="btnImprimir">🖨 Imprimir</button>' +
         '<button type="button" class="accion" id="btnPDF">⬇ PDF para compartir</button>' +
       '</div></div>' +
@@ -1061,6 +1078,10 @@ function renderInforme(){
   document.getElementById('btnLinkPersonal').addEventListener('click', function(){
     copiarLinkPaciente(p, resp);
   });
+  var chkAuto = document.getElementById('chkAutoEnvio');
+  var selAuto = document.getElementById('selAutoPeriodo');
+  if (chkAuto) chkAuto.addEventListener('change', function(){ guardarAutoEnvio(p); });
+  if (selAuto) selAuto.addEventListener('change', function(){ guardarAutoEnvio(p); });
   document.getElementById('btnImprimir').addEventListener('click', function(){
     imprimirInforme(p, resp);
   });
@@ -1073,6 +1094,78 @@ function renderInforme(){
   document.getElementById('selEstado').addEventListener('change', function(){
     guardarEdicion(resp.id, true);
   });
+}
+
+
+/* ---------- envío automático de encuesta por paciente ----------
+   Preferencia por folio (activo + periodo). El envío por WhatsApp se
+   activa al completar el registro Meta; mientras tanto solo queda
+   programado el periodo y el link personal usa ese periodo. */
+var PERIODOS_ENVIO = ['semanal','quincenal','mensual','bimestral','semestral'];
+function prefAutoEnvio(p, resp){
+  var guardada = (estado.datos && estado.datos.autoSend && p.folio)
+    ? estado.datos.autoSend[String(p.folio).trim()] : null;
+  var periodo = guardada && PERIODOS_ENVIO.indexOf(guardada.periodo) >= 0
+    ? guardada.periodo : normalizar(campo(resp,'tipo') || 'semanal');
+  if (PERIODOS_ENVIO.indexOf(periodo) < 0) periodo = 'semanal';
+  return {activo: !!(guardada && guardada.activo), periodo: periodo};
+}
+function controlAutoEnvioHTML(p, resp){
+  var pref = prefAutoEnvio(p, resp);
+  var sinFolio = !p.folio || !String(p.folio).trim();
+  return '<div class="auto-envio" aria-label="Envío automático de encuesta">' +
+    '<span class="titulo">📩 Envío automático de encuesta</span>' +
+    '<label class="switch" title="Activar o desactivar">' +
+      '<input type="checkbox" id="chkAutoEnvio"' + (pref.activo ? ' checked' : '') +
+      (sinFolio ? ' disabled' : '') + ' aria-label="Activar envío automático">' +
+      '<span class="pista"></span></label>' +
+    '<span id="lblAutoEnvio">' + (pref.activo ? 'Activado' : 'Desactivado') + '</span>' +
+    '<select id="selAutoPeriodo" aria-label="Periodo de envío automático"' +
+      (sinFolio ? ' disabled' : '') + '>' +
+      PERIODOS_ENVIO.map(function(per){
+        return '<option value="' + per + '"' +
+          (pref.periodo === per ? ' selected' : '') + '>' +
+          per.charAt(0).toUpperCase() + per.slice(1) + '</option>';
+      }).join('') + '</select>' +
+    '<span id="msgAutoEnvio" role="status"></span>' +
+    '<span class="nota">' + (sinFolio
+      ? 'Falta el folio: sin folio no se puede programar el envío de este paciente. '
+      : '') +
+      'El envío automático por WhatsApp se activa al completar el registro ' +
+      'Meta; mientras tanto queda programado el periodo.</span></div>';
+}
+function guardarAutoEnvio(p){
+  var folio = String(p.folio || '').trim();
+  var msg = document.getElementById('msgAutoEnvio');
+  var activo = document.getElementById('chkAutoEnvio').checked;
+  var periodo = document.getElementById('selAutoPeriodo').value;
+  document.getElementById('lblAutoEnvio').textContent =
+    activo ? 'Activado' : 'Desactivado';
+  if (!folio) return;
+  estado.datos.autoSend = estado.datos.autoSend || {};
+  estado.datos.autoSend[folio] = {activo: activo, periodo: periodo};
+  if (typeof google === 'undefined' || !google.script){
+    try {
+      localStorage.setItem('nutrisong-demo-autoSend',
+        JSON.stringify(estado.datos.autoSend));
+    } catch (e) { /* demo sin almacenamiento disponible */ }
+    msg.textContent = 'Demostración: preferencia guardada en este navegador.';
+    msg.className = 'ok';
+    return;
+  }
+  msg.textContent = 'Guardando…'; msg.className = '';
+  google.script.run
+    .withSuccessHandler(function(guardada){
+      estado.datos.autoSend[folio] = guardada;
+      msg.textContent = '✓ ' + (guardada.activo ? 'Activado' : 'Desactivado') +
+        ' · ' + guardada.periodo;
+      msg.className = 'ok';
+    })
+    .withFailureHandler(function(err){
+      msg.textContent = 'No se pudo guardar: ' + err.message;
+      msg.className = '';
+    })
+    .saveAutoSend(folio, activo, periodo);
 }
 
 /* ---------- link personal por paciente ----------
@@ -1126,7 +1219,8 @@ function copiarLinkPaciente(p, resp){
       'su folio NutriSong.', true);
     return;
   }
-  var tipo = campo(resp,'tipo') || 'semanal';
+  var selAuto = document.getElementById('selAutoPeriodo');
+  var tipo = selAuto ? selAuto.value : prefAutoEnvio(p, resp).periodo;
   copiarTexto(construirLinkPersonal(p.nombre, p.folio, tipo),
     'msgLinkPersonal', '✓ Link personal copiado:');
 }
@@ -1231,6 +1325,10 @@ function datosDemo(){
     formTitle:'NutriSong — Informe de seguimiento (demostración)',
     generatedAt:new Date().toISOString(),
     edits:{},
+    autoSend:(function(){
+      try { return JSON.parse(localStorage.getItem('nutrisong-demo-autoSend') || '{}'); }
+      catch (e) { return {}; }
+    })(),
     responses:[
       respuestaDemo('demo1','2026-11-23T17:00:00Z',{
         nombre:'Paciente Ejemplo', folio:'F-000', tipo:'Semanal', semana:'Semana 1',
