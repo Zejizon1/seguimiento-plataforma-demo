@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<title>NutriSong — Informes de seguimiento</title>
+<style>
+  :root{
+    --negro:#141414; --vino:#7a1220; --vino2:#9b1b30; --coral:#ff6f61;
+    --coral-claro:#ffe9e5; --gris:#f4f2f1; --borde:#e3dcd9; --texto:#241f1e;
+    --suave:#6f625e; --ok:#1e7d4f; --alerta:#b3540a; --riesgo:#a31621;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--gris);color:var(--texto)}
+  header{background:var(--negro);color:#fff;padding:14px 20px;display:flex;
+    align-items:center;gap:14px;flex-wrap:wrap}
+  header .marca{font-size:22px;font-weight:800;letter-spacing:.3px}
+  header .marca span{color:var(--coral)}
+  header .lema{color:#d8cfcc;font-size:13px}
+  header .privado{margin-left:auto;background:var(--vino);padding:5px 12px;
+    border-radius:999px;font-size:12px;font-weight:700}
+  #demoBanner{display:none;background:#fff3cd;color:#664d03;padding:10px 20px;
+    font-size:14px;border-bottom:1px solid #ffe69c}
+  .layout{display:grid;grid-template-columns:320px 1fr;gap:18px;padding:18px;
+    max-width:1400px;margin:0 auto;align-items:start}
+  .panel{background:#fff;border:1px solid var(--borde);border-radius:14px;
+    padding:16px;box-shadow:0 1px 4px rgba(20,20,20,.05)}
+  .panel h2{margin:0 0 10px;font-size:16px;color:var(--vino)}
+  #buscador{width:100%;padding:10px 12px;border:1px solid var(--borde);
+    border-radius:10px;font-size:14px;margin-bottom:12px}
+  .paciente{border:1px solid var(--borde);border-radius:12px;padding:12px;
+    margin-bottom:10px;cursor:pointer;background:#fff;width:100%;text-align:left}
+  .paciente:hover{border-color:var(--coral)}
+  .paciente.activo{border-color:var(--vino);background:var(--coral-claro)}
+  .paciente .nombre{font-weight:700;font-size:15px}
+  .paciente .meta{font-size:12px;color:var(--suave);margin-top:3px}
+  .chips{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+  .chip{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;
+    background:var(--gris);border:1px solid var(--borde)}
+  .chip.pendiente{background:#fff3cd;border-color:#ffe69c;color:#664d03}
+  .chip.enviado{background:#d9f0e3;border-color:#a9dcc0;color:var(--ok)}
+  .vacio{color:var(--suave);font-size:14px;line-height:1.5}
+  .informe-cab{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;
+    border-bottom:3px solid var(--coral);padding-bottom:12px;margin-bottom:14px}
+  .informe-cab h1{margin:0;font-size:24px}
+  .informe-cab .sub{color:var(--suave);font-size:13px;margin-top:4px}
+  .acciones{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  button.accion{background:var(--vino);color:#fff;border:0;border-radius:10px;
+    padding:10px 16px;font-weight:700;cursor:pointer;font-size:14px}
+  button.accion.secundario{background:#fff;color:var(--vino);
+    border:1px solid var(--vino)}
+  button.accion:disabled{opacity:.55;cursor:wait}
+  select,textarea{font:inherit}
+  select{padding:9px 10px;border:1px solid var(--borde);border-radius:10px;
+    background:#fff}
+  .timeline{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+  .timeline button{border:1px solid var(--borde);background:#fff;border-radius:999px;
+    padding:7px 12px;cursor:pointer;font-size:13px}
+  .timeline button.activo{background:var(--negro);color:#fff;border-color:var(--negro)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .tarjeta{border:1px solid var(--borde);border-radius:12px;padding:14px;margin-bottom:14px}
+  .tarjeta h3{margin:0 0 10px;font-size:15px;color:var(--vino);
+    text-transform:uppercase;letter-spacing:.4px}
+  .escala{margin-bottom:10px}
+  .escala .fila{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}
+  .barra{height:10px;background:var(--gris);border-radius:999px;overflow:hidden}
+  .barra i{display:block;height:100%;background:linear-gradient(90deg,var(--vino2),var(--coral))}
+  .barra.estres i{background:linear-gradient(90deg,#e8a13a,var(--riesgo))}
+  .delta{font-size:12px;font-weight:700}
+  .delta.sube{color:var(--ok)} .delta.baja{color:var(--riesgo)} .delta.igual{color:var(--suave)}
+  .pronostico{border-left:5px solid var(--vino);background:var(--coral-claro);
+    border-radius:0 12px 12px 0;padding:14px;margin-bottom:14px}
+  .pronostico .banda{font-size:18px;font-weight:800;color:var(--vino)}
+  .pronostico ul{margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.55}
+  .reglas{font-size:12px;color:var(--suave);margin-top:10px;line-height:1.5}
+  .alertas{border:1px solid #f2c14e;background:#fffaf0;border-radius:12px;
+    padding:14px;margin-bottom:14px}
+  .alertas h3{margin:0 0 8px;color:var(--alerta);font-size:15px}
+  .alertas ul{margin:0;padding-left:18px;font-size:14px;line-height:1.55}
+  .qa{margin-bottom:12px}
+  .qa .q{font-size:12px;font-weight:700;color:var(--suave);text-transform:uppercase;
+    letter-spacing:.3px}
+  .qa .a{font-size:15px;line-height:1.55;margin-top:2px;white-space:pre-wrap}
+  label.editable{display:block;font-size:13px;font-weight:700;color:var(--vino);
+    margin:14px 0 6px}
+  textarea{width:100%;min-height:92px;border:1px solid var(--coral);
+    background:#fffaf8;border-radius:12px;padding:12px;font-size:15px;line-height:1.55}
+  .guardado{font-size:13px;color:var(--suave)}
+  .guardado.ok{color:var(--ok);font-weight:700}
+  .firma{margin-top:22px;border-top:1px solid var(--borde);padding-top:12px;
+    font-size:14px;color:var(--suave)}
+  .leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:8px}
+  .leyenda i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px}
+  .print-only{display:none}
+  @media (max-width:900px){
+    .layout{grid-template-columns:1fr}
+    .grid2{grid-template-columns:1fr}
+  }
+  @media print{
+    body{background:#fff}
+    header,#demoBanner,.no-print{display:none !important}
+    .layout{display:block;padding:0;max-width:none}
+    .panel{border:0;box-shadow:none;padding:0}
+    textarea,select{display:none !important}
+    .print-only{display:block;white-space:pre-wrap;font-size:15px;line-height:1.55;
+      border:1px solid var(--borde);border-radius:12px;padding:12px;min-height:40px}
+    .tarjeta,.pronostico,.alertas{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="marca">Nutri<span>Song</span></div>
+    <div class="lema">Al ritmo de la nutrición · Informes de seguimiento</div>
+  </div>
+  <div class="privado">🔒 Plataforma privada del consultorio</div>
+</header>
+<div id="demoBanner">Modo demostración con datos de ejemplo: al desplegarla en Apps Script
+  leerá las respuestas reales del formulario. Nada de esto se guarda.</div>
+
+<div class="layout">
+  <aside class="panel no-print">
+    <h2>Pacientes con seguimiento</h2>
+    <input id="buscador" type="search" placeholder="Buscar por nombre o folio…">
+    <div id="listaPacientes"><p class="vacio">Cargando respuestas…</p></div>
+    <button class="accion secundario" id="btnRecargar" type="button">↻ Actualizar</button>
+    <p class="vacio" id="resumenCarga" style="margin-top:10px"></p>
+  </aside>
+  <main class="panel" id="principal">
+    <p class="vacio">Cargando…</p>
+  </main>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   NutriSong — Informe automático de seguimiento
+   Lee respuestas del Form (vía Code.gs) y redacta el informe con
+   reglas transparentes. No inventa datos: todo sale del cuestionario.
+   ============================================================ */
+
+// Mapa campo -> fragmentos del título de la pregunta (sin acentos).
+var CAMPOS = {
+  nombre:['nombre completo'], folio:['folio'], tipo:['tipo de informe'],
+  inicio:['fecha de inicio'], semana:['que semana'], fin:['fecha en que termina'],
+  apego:['seguiste tu plan'], diasApego:['dias seguiste'],
+  gusto:['gusto tu plan'], comidaDificil:['comida se te dificulto'],
+  hambre:['hambre'], antojos:['antojos fuertes'],
+  gustaron:['gustaron mas'], noGustaron:['no te gustaron'],
+  cambiar:['cambiar o sustituir'], digestion:['digestion'],
+  sintoma:['sintoma o malestar'], energia:['tu energia'],
+  sueno:['dormiste'], diasActividad:['dias hiciste actividad'],
+  actividad:['actividad fisica hiciste'], agua:['consumo de agua'],
+  peso:['peso de esta semana'], motivacion:['motivado'],
+  animo:['estado de animo'], obstaculo:['mayor obstaculo'],
+  logro:['logro de la semana'], ajustar:['gustaria ajustar'],
+  autoriza:['autorizas'], algoMas:['algo mas que quieras'],
+  ayudo:['ayudo a apegarte'], detonantes:['detonantes'],
+  momento:['momento concreto'], relacion:['relacion con la comida'],
+  cuerpo:['sentiste con tu cuerpo'], cambios:['cambios que notaste'],
+  ilusion:['ilusion'], confianza:['confianza tienes'],
+  satisfaccion:['satisfecho'], estres:['nivel de estres'],
+  apoyo:['apoyo de tu entorno en'], detalleApoyo:['detalle del apoyo'],
+  habitos:['habitos que mas interfieren'],
+  familia:['comer con familia: que pasa'],
+  estrategiaFamilia:['estrategia para comer con familia'],
+  amigos:['amigos y eventos: que pasa'],
+  estrategiaAmigos:['estrategia para amigos'],
+  rapidaFrecuencia:['cada cuanto'], rapidaQue:['que sueles pedir'],
+  estrategiaRapida:['estrategia para comida rapida'],
+  ayuda:['ayuda necesitas'], meta:['meta concreta'],
+  compromiso:['compromiso para'], planB:['plan b'],
+  pregunta:['pregunta para el lic'], psicologa:['trabajar con tu psicologa']
+};
+
+var ESCALAS = [
+  {k:'apego', etiqueta:'Apego al plan'},
+  {k:'motivacion', etiqueta:'Motivación'},
+  {k:'confianza', etiqueta:'Confianza para continuar'},
+  {k:'satisfaccion', etiqueta:'Satisfacción con su avance'},
+  {k:'gusto', etiqueta:'Gusto por el plan'},
+  {k:'energia', etiqueta:'Energía'},
+  {k:'estres', etiqueta:'Estrés (menor es mejor)', estres:true}
+];
+
+var estado = {datos:null, pacientes:[], pacienteActivo:null, respuestaActiva:null};
+
+/* ---------- utilidades ---------- */
+function normalizar(s){
+  return String(s||'').toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+}
+function esc(s){
+  return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function campo(resp, clave){
+  var frags = CAMPOS[clave] || [];
+  var titulos = Object.keys(resp.answers || {});
+  for (var i=0;i<titulos.length;i++){
+    var t = normalizar(titulos[i]);
+    for (var j=0;j<frags.length;j++){
+      if (t.indexOf(frags[j]) >= 0) return String(resp.answers[titulos[i]]||'').trim();
+    }
+  }
+  return '';
+}
+function numero(resp, clave){
+  var v = campo(resp, clave).replace(',','.');
+  var n = parseFloat(v);
+  return isNaN(n) ? null : n;
+}
+function fechaCorta(iso){
+  var d = new Date(iso);
+  if (isNaN(d)) return String(iso||'');
+  return d.toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'});
+}
+function esNegativo(s){
+  var t = normalizar(s);
+  return !t || t.indexOf('ningun') === 0 || t.indexOf('nada') === 0 ||
+    ['no','sin sintomas','no aplica','-'].indexOf(t) >= 0;
+}
+
+/* ---------- agrupación por paciente ---------- */
+function clavePaciente(resp){
+  var folio = normalizar(campo(resp,'folio'));
+  if (folio) return 'folio:' + folio;
+  return 'nombre:' + normalizar(campo(resp,'nombre'));
+}
+function agrupar(responses){
+  var mapa = {};
+  responses.forEach(function(r){
+    var k = clavePaciente(r);
+    if (!mapa[k]) mapa[k] = {clave:k, respuestas:[]};
+    mapa[k].respuestas.push(r);
+  });
+  var lista = Object.keys(mapa).map(function(k){
+    var p = mapa[k];
+    p.respuestas.sort(function(a,b){ return a.timestamp < b.timestamp ? -1 : 1; });
+    var ultima = p.respuestas[p.respuestas.length-1];
+    p.nombre = campo(ultima,'nombre') || 'Sin nombre';
+    p.folio = campo(ultima,'folio');
+    p.ultimaFecha = ultima.timestamp;
+    return p;
+  });
+  lista.sort(function(a,b){ return a.ultimaFecha < b.ultimaFecha ? 1 : -1; });
+  return lista;
+}
+
+/* ---------- pronóstico con reglas transparentes ----------
+   Índice de continuidad 0–10 = promedio ponderado de las escalas
+   que el paciente sí respondió (se renormaliza si falta alguna):
+   apego 30% · motivación 20% · confianza 20% · satisfacción 10%
+   · energía 10% · estrés invertido (10−estrés) 10%.
+   Es una lectura del autorreporte, NO un diagnóstico clínico.   */
+var PESOS = {apego:.30, motivacion:.20, confianza:.20,
+             satisfaccion:.10, energia:.10, estresInv:.10};
+function pronostico(resp, previa){
+  var valores = {
+    apego: numero(resp,'apego'), motivacion: numero(resp,'motivacion'),
+    confianza: numero(resp,'confianza'), satisfaccion: numero(resp,'satisfaccion'),
+    energia: numero(resp,'energia'),
+    estresInv: (function(){ var e = numero(resp,'estres');
+      return e===null ? null : 10 - e; })()
+  };
+  var suma = 0, pesoTotal = 0, usados = [];
+  Object.keys(PESOS).forEach(function(k){
+    if (valores[k] !== null){
+      suma += valores[k] * PESOS[k]; pesoTotal += PESOS[k]; usados.push(k);
+    }
+  });
+  if (!pesoTotal) return null;
+  var indice = suma / pesoTotal;
+  var banda, texto;
+  if (indice >= 7.5){ banda = 'Continuidad favorable';
+    texto = 'El autorreporte muestra apego y motivación sólidos; es probable que sostenga el plan el siguiente periodo si se mantiene el apoyo actual.'; }
+  else if (indice >= 5.5){ banda = 'Favorable, con vigilancia';
+    texto = 'Va en buen camino, pero hay señales a cuidar para que el apego no se caiga el siguiente periodo.'; }
+  else if (indice >= 3.5){ banda = 'Riesgo moderado de abandono';
+    texto = 'El apego y/o la motivación están frágiles: conviene simplificar el plan, atacar el obstáculo principal y reforzar contacto esta semana.'; }
+  else { banda = 'Riesgo alto de abandono';
+    texto = 'El autorreporte indica apego y motivación muy bajos: se recomienda contacto directo pronto y renegociar metas alcanzables antes de exigir el plan completo.'; }
+
+  var factores = [];
+  function factor(clave, etiqueta, umbralAlto, umbralBajo, invertido){
+    var v = numero(resp, clave);
+    if (v === null) return;
+    if (!invertido && v >= umbralAlto) factores.push('➕ ' + etiqueta + ' en nivel alto (' + v + '/10) sostiene la continuidad.');
+    if (!invertido && v <= umbralBajo) factores.push('➖ ' + etiqueta + ' en nivel bajo (' + v + '/10) pone en riesgo la continuidad.');
+    if (invertido && v >= umbralAlto) factores.push('➖ ' + etiqueta + ' alto (' + v + '/10) juega en contra.');
+    if (invertido && v <= umbralBajo) factores.push('➕ ' + etiqueta + ' bajo (' + v + '/10) juega a favor.');
+  }
+  factor('apego','Apego',8,4,false);
+  factor('motivacion','Motivación',8,4,false);
+  factor('confianza','Confianza',8,4,false);
+  factor('energia','Energía',8,4,false);
+  factor('estres','Estrés',8,3,true);
+  var dias = numero(resp,'diasApego');
+  if (dias !== null && dias >= 6) factores.push('➕ Siguió el plan casi completo ' + dias + ' de 7 días.');
+  if (dias !== null && dias <= 2) factores.push('➖ Solo siguió el plan casi completo ' + dias + ' de 7 días.');
+  if (previa){
+    var dApego = delta(resp, previa, 'apego');
+    if (dApego !== null && dApego >= 2) factores.push('📈 El apego subió ' + dApego + ' puntos vs. el informe anterior.');
+    if (dApego !== null && dApego <= -2) factores.push('📉 El apego bajó ' + Math.abs(dApego) + ' puntos vs. el informe anterior.');
+    var dMot = delta(resp, previa, 'motivacion');
+    if (dMot !== null && dMot <= -2) factores.push('📉 La motivación bajó ' + Math.abs(dMot) + ' puntos vs. el informe anterior.');
+  }
+  return {indice: Math.round(indice*10)/10, banda:banda, texto:texto,
+          factores:factores, cobertura: usados.length + ' de 6 escalas'};
+}
+function delta(resp, previa, clave){
+  var a = numero(resp, clave), b = numero(previa, clave);
+  if (a === null || b === null) return null;
+  return Math.round((a - b) * 10) / 10;
+}
+
+/* ---------- alertas para revisar ---------- */
+function alertas(resp){
+  var lista = [];
+  var sintoma = campo(resp,'sintoma');
+  if (!esNegativo(sintoma)) lista.push('Síntoma reportado: «' + sintoma + '» — valorar el mismo día.');
+  var digestion = campo(resp,'digestion');
+  if (digestion && normalizar(digestion) !== 'bien')
+    lista.push('Digestión: ' + digestion + '.');
+  var estres = numero(resp,'estres');
+  if (estres !== null && estres >= 8) lista.push('Estrés muy alto (' + estres + '/10).');
+  var apego = numero(resp,'apego');
+  if (apego !== null && apego <= 3) lista.push('Apego muy bajo (' + apego + '/10).');
+  var motivacion = numero(resp,'motivacion');
+  if (motivacion !== null && motivacion <= 3) lista.push('Motivación muy baja (' + motivacion + '/10).');
+  var sueno = normalizar(campo(resp,'sueno'));
+  if (sueno === 'mal') lista.push('Sueño reportado como malo.');
+  var autoriza = normalizar(campo(resp,'autoriza'));
+  if (autoriza.indexOf('si, autorizo') === 0)
+    lista.push('Autorizó compartir el resumen con su psicóloga/o.');
+  var pregunta = campo(resp,'pregunta');
+  if (!esNegativo(pregunta)) lista.push('Pregunta para ti: «' + pregunta + '»');
+  return lista;
+}
+
+/* ---------- resumen ejecutivo automático ---------- */
+function resumenEjecutivo(resp, previa, pron){
+  var partes = [];
+  var tipo = campo(resp,'tipo') || 'de seguimiento';
+  var apego = numero(resp,'apego'), dias = numero(resp,'diasApego');
+  var motivacion = numero(resp,'motivacion'), energia = numero(resp,'energia');
+  partes.push('Informe ' + tipo.toLowerCase() + ' respondido el ' + fechaCorta(resp.timestamp) + '.');
+  if (apego !== null)
+    partes.push('Apego autorreportado de ' + apego + '/10' +
+      (dias !== null ? ', con ' + dias + ' días de plan casi completo' : '') + '.');
+  if (motivacion !== null) partes.push('Motivación ' + motivacion + '/10' +
+    (energia !== null ? ' y energía ' + energia + '/10' : '') + '.');
+  var logro = campo(resp,'logro');
+  if (!esNegativo(logro)) partes.push('Logro del periodo: ' + logro);
+  var obstaculo = campo(resp,'obstaculo');
+  if (!esNegativo(obstaculo)) partes.push('Mayor obstáculo: ' + obstaculo);
+  if (previa){
+    var cambios = [];
+    [['apego','apego'],['motivacion','motivación'],['energia','energía'],
+     ['confianza','confianza'],['estres','estrés']].forEach(function(par){
+      var d = delta(resp, previa, par[0]);
+      if (d !== null && d !== 0)
+        cambios.push(par[1] + ' ' + (d > 0 ? '+' : '') + d);
+    });
+    var dPeso = delta(resp, previa, 'peso');
+    if (dPeso !== null && dPeso !== 0)
+      cambios.push('peso ' + (dPeso > 0 ? '+' : '') + dPeso + ' kg');
+    if (cambios.length)
+      partes.push('Vs. el informe anterior: ' + cambios.join(', ') + '.');
+  }
+  if (pron) partes.push('Pronóstico de continuidad: ' + pron.banda.toLowerCase() +
+    ' (índice ' + pron.indice + '/10).');
+  return partes.join(' ');
+}
+
+/* ---------- gráfica SVG de evolución (sin librerías) ---------- */
+var SERIES = [
+  {k:'apego', etiqueta:'Apego', color:'#9b1b30'},
+  {k:'motivacion', etiqueta:'Motivación', color:'#ff6f61'},
+  {k:'energia', etiqueta:'Energía', color:'#e8a13a'},
+  {k:'confianza', etiqueta:'Confianza', color:'#1e7d4f'}
+];
+function graficaEvolucion(respuestas){
+  var W = 640, H = 240, m = {t:14, r:16, b:34, l:34};
+  var iw = W - m.l - m.r, ih = H - m.t - m.b;
+  var n = respuestas.length;
+  function x(i){ return m.l + (n === 1 ? iw/2 : iw * i / (n - 1)); }
+  function y(v){ return m.t + ih * (1 - v / 10); }
+  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" ' +
+    'aria-label="Gráfica de evolución de escalas">';
+  [0,5,10].forEach(function(v){
+    svg += '<line x1="' + m.l + '" y1="' + y(v) + '" x2="' + (W-m.r) + '" y2="' + y(v) +
+      '" stroke="#e3dcd9" stroke-width="1"/>' +
+      '<text x="' + (m.l-6) + '" y="' + (y(v)+4) + '" font-size="11" fill="#6f625e" ' +
+      'text-anchor="end">' + v + '</text>';
+  });
+  respuestas.forEach(function(r,i){
+    svg += '<text x="' + x(i) + '" y="' + (H-10) + '" font-size="10" fill="#6f625e" ' +
+      'text-anchor="middle">' + esc(fechaCorta(r.timestamp)) + '</text>';
+  });
+  SERIES.forEach(function(s){
+    var puntos = [];
+    respuestas.forEach(function(r,i){
+      var v = numero(r, s.k);
+      if (v !== null) puntos.push({x:x(i), y:y(v), v:v});
+    });
+    if (puntos.length > 1)
+      svg += '<polyline fill="none" stroke="' + s.color + '" stroke-width="2.5" points="' +
+        puntos.map(function(p){ return p.x + ',' + p.y; }).join(' ') + '"/>';
+    puntos.forEach(function(p){
+      svg += '<circle cx="' + p.x + '" cy="' + p.y + '" r="4" fill="' + s.color + '"/>' +
+        '<text x="' + p.x + '" y="' + (p.y-9) + '" font-size="11" font-weight="700" ' +
+        'fill="' + s.color + '" text-anchor="middle">' + p.v + '</text>';
+    });
+  });
+  svg += '</svg><div class="leyenda">' + SERIES.map(function(s){
+    return '<span><i style="background:' + s.color + '"></i>' + s.etiqueta + '</span>';
+  }).join('') + '</div>';
+  return svg;
+}
+
+/* ---------- secciones de respuestas ---------- */
+var SECCIONES = [
+  {titulo:'Alimentación y gustos', campos:[
+    ['comidaDificil','Comida más difícil'],['hambre','Hambre'],
+    ['antojos','Antojos fuertes'],['detonantes','Detonantes de antojos/desvíos'],
+    ['momento','Momento concreto del antojo o desvío'],
+    ['gustaron','Lo que más le gustó'],['noGustaron','Lo que no quiere repetir'],
+    ['cambiar','Ingredientes a cambiar o sustituir'],
+    ['ayudo','Qué le ayudó a apegarse'],['relacion','Relación con la comida']]},
+  {titulo:'Cuerpo y hábitos', campos:[
+    ['digestion','Digestión'],['sintoma','Síntoma o malestar'],
+    ['sueno','Sueño'],['diasActividad','Días de actividad física'],
+    ['actividad','Actividad física y tiempo'],['agua','Consumo de agua'],
+    ['peso','Peso reportado (kg)'],['cuerpo','Cómo se sintió con su cuerpo'],
+    ['cambios','Cambios que notó'],['ilusion','Cambio que más ilusión le hizo'],
+    ['habitos','Hábitos que más interfieren']]},
+  {titulo:'Mente y entorno', campos:[
+    ['animo','Ánimo y estrés'],['obstaculo','Mayor obstáculo'],
+    ['logro','Logro del periodo'],['apoyo','Apoyo de su entorno'],
+    ['detalleApoyo','Detalle del apoyo']]},
+  {titulo:'Hábitos y vida social', campos:[
+    ['familia','Comer con familia: qué pasa'],
+    ['estrategiaFamilia','Su estrategia con familia'],
+    ['amigos','Amigos y eventos: qué pasa'],
+    ['estrategiaAmigos','Su estrategia con amigos/eventos'],
+    ['rapidaFrecuencia','Comida rápida/calle: cada cuánto'],
+    ['rapidaQue','Comida rápida/calle: qué pide'],
+    ['estrategiaRapida','Su estrategia para comida rápida'],
+    ['ayuda','Ayuda que necesita de Jonathan']]},
+  {titulo:'Siguiente paso (propuesto por el paciente)', campos:[
+    ['ajustar','Qué quiere ajustar'],['meta','Meta del siguiente periodo'],
+    ['compromiso','Su compromiso'],['planB','Plan B ante su obstáculo'],
+    ['pregunta','Pregunta para el Lic. Jonathan'],
+    ['psicologa','Qué quiere trabajar con su psicóloga/o'],
+    ['algoMas','Algo más antes de la consulta']]}
+];
+function seccionHTML(resp, seccion){
+  var items = seccion.campos.map(function(par){
+    var v = campo(resp, par[0]);
+    if (esNegativo(v)) return '';
+    return '<div class="qa"><div class="q">' + esc(par[1]) + '</div>' +
+      '<div class="a">' + esc(v) + '</div></div>';
+  }).join('');
+  if (!items) return '';
+  return '<section class="tarjeta"><h3>' + esc(seccion.titulo) + '</h3>' + items + '</section>';
+}
+
+/* ---------- render: lista de pacientes ---------- */
+function estadoDe(resp){
+  var e = (estado.datos.edits || {})[resp.id];
+  return e && e.estado ? e.estado : 'Pendiente';
+}
+function renderLista(){
+  var q = normalizar(document.getElementById('buscador').value);
+  var cont = document.getElementById('listaPacientes');
+  var visibles = estado.pacientes.filter(function(p){
+    return !q || normalizar(p.nombre + ' ' + (p.folio||'')).indexOf(q) >= 0;
+  });
+  if (!visibles.length){
+    cont.innerHTML = '<p class="vacio">Sin pacientes que coincidan. ' +
+      'Cuando un paciente responda el cuestionario, aparecerá aquí.</p>';
+    return;
+  }
+  cont.innerHTML = visibles.map(function(p){
+    var ultima = p.respuestas[p.respuestas.length-1];
+    var apego = numero(ultima,'apego'), mot = numero(ultima,'motivacion');
+    var est = estadoDe(ultima);
+    return '<button type="button" class="paciente' +
+      (estado.pacienteActivo === p.clave ? ' activo' : '') +
+      '" data-clave="' + esc(p.clave) + '">' +
+      '<div class="nombre">' + esc(p.nombre) + '</div>' +
+      '<div class="meta">' + (p.folio ? 'Folio ' + esc(p.folio) + ' · ' : '') +
+      p.respuestas.length + (p.respuestas.length === 1 ? ' informe' : ' informes') +
+      ' · último ' + esc(fechaCorta(p.ultimaFecha)) + '</div>' +
+      '<div class="chips">' +
+      (apego !== null ? '<span class="chip">Apego ' + apego + '/10</span>' : '') +
+      (mot !== null ? '<span class="chip">Motivación ' + mot + '/10</span>' : '') +
+      '<span class="chip ' + (est === 'Enviado' ? 'enviado' : est === 'Pendiente' ? 'pendiente' : '') +
+      '">' + esc(est) + '</span></div></button>';
+  }).join('');
+  Array.prototype.forEach.call(cont.querySelectorAll('.paciente'), function(btn){
+    btn.addEventListener('click', function(){ seleccionarPaciente(btn.dataset.clave); });
+  });
+}
+function pacienteActual(){
+  return estado.pacientes.filter(function(p){
+    return p.clave === estado.pacienteActivo; })[0] || null;
+}
+function seleccionarPaciente(clave){
+  estado.pacienteActivo = clave;
+  var p = pacienteActual();
+  estado.respuestaActiva = p ? p.respuestas[p.respuestas.length-1].id : null;
+  renderLista(); renderInforme();
+}
+
+/* ---------- render: informe ---------- */
+function renderInforme(){
+  var main = document.getElementById('principal');
+  var p = pacienteActual();
+  if (!p){
+    main.innerHTML = '<p class="vacio">Selecciona un paciente para ver su informe.</p>';
+    return;
+  }
+  var idx = p.respuestas.findIndex(function(r){ return r.id === estado.respuestaActiva; });
+  if (idx < 0) idx = p.respuestas.length - 1;
+  var resp = p.respuestas[idx];
+  var previa = idx > 0 ? p.respuestas[idx-1] : null;
+  var pron = pronostico(resp, previa);
+  var edicion = (estado.datos.edits || {})[resp.id] || {};
+  var tipo = campo(resp,'tipo') || 'Seguimiento';
+  var periodo = [campo(resp,'inicio'), campo(resp,'fin')].filter(Boolean).join(' → ');
+
+  var escalasHTML = ESCALAS.map(function(e){
+    var v = numero(resp, e.k);
+    if (v === null) return '';
+    var d = previa ? delta(resp, previa, e.k) : null;
+    var deltaHTML = '';
+    if (d !== null && d !== 0){
+      var bueno = e.estres ? d < 0 : d > 0;
+      deltaHTML = ' <span class="delta ' + (bueno ? 'sube' : 'baja') + '">' +
+        (d > 0 ? '▲ +' : '▼ ') + d + ' vs. anterior</span>';
+    }
+    return '<div class="escala"><div class="fila"><span>' + e.etiqueta + deltaHTML +
+      '</span><strong>' + v + '/10</strong></div>' +
+      '<div class="barra' + (e.estres ? ' estres' : '') + '"><i style="width:' +
+      (v*10) + '%"></i></div></div>';
+  }).join('');
+
+  var alertasLista = alertas(resp);
+  var pronTextoAuto = pron
+    ? pron.banda + ' (índice de continuidad ' + pron.indice + '/10). ' + pron.texto
+    : 'Sin escalas suficientes para pronosticar; completar en consulta.';
+
+  main.innerHTML =
+    '<div class="print-only" style="border:0;padding:0 0 8px">' +
+      '<strong style="font-size:22px">NutriSong</strong> · Al ritmo de la nutrición<br>' +
+      '<span style="color:#6f625e">Informe de seguimiento · Lic. Jonathan Martínez Martínez — Licenciado en Nutrición</span></div>' +
+    '<div class="informe-cab"><div>' +
+      '<h1>' + esc(p.nombre) + '</h1>' +
+      '<div class="sub">' + (p.folio ? 'Folio ' + esc(p.folio) + ' · ' : '') +
+      'Informe ' + esc(tipo.toLowerCase()) + ' · respondido el ' + esc(fechaCorta(resp.timestamp)) +
+      (periodo ? ' · periodo ' + esc(periodo) : '') +
+      (campo(resp,'semana') ? ' · ' + esc(campo(resp,'semana')) : '') + '</div></div>' +
+      '<div class="acciones no-print">' +
+        '<select id="selEstado" aria-label="Estado del informe">' +
+          ['Pendiente','Revisado','Enviado'].map(function(s){
+            return '<option' + (estadoDe(resp) === s ? ' selected' : '') + '>' + s + '</option>';
+          }).join('') + '</select>' +
+        '<button type="button" class="accion secundario" id="btnImprimir">🖨 Imprimir</button>' +
+        '<button type="button" class="accion" id="btnPDF">⬇ PDF para compartir</button>' +
+      '</div></div>' +
+
+    '<div class="timeline no-print">' + p.respuestas.map(function(r,i){
+        return '<button type="button" data-id="' + esc(r.id) + '"' +
+          (r.id === resp.id ? ' class="activo"' : '') + '>' +
+          (i+1) + '. ' + esc(fechaCorta(r.timestamp)) + ' · ' + esc(estadoDe(r)) + '</button>';
+      }).join('') + '</div>' +
+
+    (alertasLista.length
+      ? '<div class="alertas"><h3>⚠ Puntos para revisar</h3><ul>' +
+        alertasLista.map(function(a){ return '<li>' + esc(a) + '</li>'; }).join('') +
+        '</ul></div>' : '') +
+
+    '<section class="tarjeta"><h3>Resumen ejecutivo</h3>' +
+      '<p style="margin:0;line-height:1.6;font-size:15px">' +
+      esc(resumenEjecutivo(resp, previa, pron)) + '</p></section>' +
+
+    '<div class="pronostico"><div class="banda">Pronóstico: ' +
+      esc(pron ? pron.banda : 'sin datos suficientes') +
+      (pron ? ' · índice ' + pron.indice + '/10' : '') + '</div>' +
+      (pron && pron.factores.length
+        ? '<ul>' + pron.factores.map(function(f){ return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>'
+        : '') +
+      '<div class="reglas">Regla transparente: índice = apego 30% + motivación 20% + ' +
+      'confianza 20% + satisfacción 10% + energía 10% + estrés invertido 10%' +
+      (pron ? ' (calculado con ' + pron.cobertura + ')' : '') +
+      '. Lectura del autorreporte del paciente, no un diagnóstico clínico; ' +
+      'Jonathan valida y puede editar el texto abajo.</div></div>' +
+
+    '<div class="grid2">' +
+      '<section class="tarjeta"><h3>Escalas del periodo</h3>' +
+        (escalasHTML || '<p class="vacio">Sin escalas respondidas.</p>') + '</section>' +
+      '<section class="tarjeta"><h3>Evolución entre informes</h3>' +
+        (p.respuestas.length > 1 ? graficaEvolucion(p.respuestas)
+          : '<p class="vacio">Primer informe de este paciente: la gráfica de ' +
+            'evolución aparecerá a partir del segundo.</p>') + '</section>' +
+    '</div>' +
+
+    SECCIONES.map(function(s){ return seccionHTML(resp, s); }).join('') +
+
+    '<section class="tarjeta"><h3>Tu edición (solo lo indispensable)</h3>' +
+      '<label class="editable" for="txtPronostico">Pronóstico (automático, editable)</label>' +
+      '<textarea id="txtPronostico">' + esc(edicion.pronostico || pronTextoAuto) + '</textarea>' +
+      '<div class="print-only" id="printPronostico"></div>' +
+      '<label class="editable" for="txtNota">Nota profesional de Jonathan</label>' +
+      '<textarea id="txtNota" placeholder="Ej.: Vas muy bien; esta semana cuidamos las cenas con tu familia…">' +
+      esc(edicion.nota || '') + '</textarea>' +
+      '<div class="print-only" id="printNota"></div>' +
+      '<label class="editable" for="txtAcuerdos">Acuerdos para el siguiente periodo</label>' +
+      '<textarea id="txtAcuerdos" placeholder="Ej.: 1)… 2)… 3)…">' +
+      esc(edicion.acuerdos || '') + '</textarea>' +
+      '<div class="print-only" id="printAcuerdos"></div>' +
+      '<div class="acciones no-print" style="margin-top:14px;justify-content:flex-start">' +
+        '<button type="button" class="accion" id="btnGuardar">💾 Guardar edición</button>' +
+        '<span class="guardado" id="msgGuardado">' +
+        (edicion.updatedAt ? 'Última edición guardada: ' + esc(fechaCorta(edicion.updatedAt)) : '') +
+        '</span></div></section>' +
+
+    '<div class="firma">Lic. Jonathan Martínez Martínez — Licenciado en Nutrición · ' +
+    'NutriSong, Al ritmo de la nutrición · WhatsApp del consultorio 56 7007 7642</div>';
+
+  Array.prototype.forEach.call(main.querySelectorAll('.timeline button'), function(btn){
+    btn.addEventListener('click', function(){
+      estado.respuestaActiva = btn.dataset.id; renderInforme();
+    });
+  });
+  document.getElementById('btnImprimir').addEventListener('click', function(){
+    imprimirInforme(p, resp);
+  });
+  document.getElementById('btnPDF').addEventListener('click', function(){
+    imprimirInforme(p, resp);
+  });
+  document.getElementById('btnGuardar').addEventListener('click', function(){
+    guardarEdicion(resp.id);
+  });
+  document.getElementById('selEstado').addEventListener('change', function(){
+    guardarEdicion(resp.id, true);
+  });
+}
+
+/* Imprimir / guardar PDF: hoja limpia NutriSong vía @media print.
+   El título del documento sugiere el nombre del archivo PDF. */
+function imprimirInforme(paciente, resp){
+  document.getElementById('printPronostico').textContent =
+    document.getElementById('txtPronostico').value;
+  document.getElementById('printNota').textContent =
+    document.getElementById('txtNota').value || '—';
+  document.getElementById('printAcuerdos').textContent =
+    document.getElementById('txtAcuerdos').value || '—';
+  var tituloOriginal = document.title;
+  var fecha = String(resp.timestamp).substring(0,10);
+  document.title = 'Informe NutriSong - ' + paciente.nombre + ' - ' + fecha;
+  window.print();
+  setTimeout(function(){ document.title = tituloOriginal; }, 500);
+}
+
+function guardarEdicion(responseId, soloEstado){
+  var msg = document.getElementById('msgGuardado');
+  var edit = {
+    nota: document.getElementById('txtNota').value,
+    acuerdos: document.getElementById('txtAcuerdos').value,
+    pronostico: document.getElementById('txtPronostico').value,
+    estado: document.getElementById('selEstado').value
+  };
+  if (typeof google === 'undefined' || !google.script){
+    estado.datos.edits[responseId] = edit;
+    msg.textContent = 'Demostración: no se guardó en ningún servidor.';
+    msg.className = 'guardado';
+    renderLista();
+    return;
+  }
+  msg.textContent = 'Guardando…'; msg.className = 'guardado';
+  google.script.run
+    .withSuccessHandler(function(guardado){
+      estado.datos.edits[responseId] = guardado;
+      msg.textContent = '✓ Guardado ' + new Date().toLocaleTimeString('es-MX');
+      msg.className = 'guardado ok';
+      renderLista();
+    })
+    .withFailureHandler(function(err){
+      msg.textContent = 'No se pudo guardar: ' + err.message;
+      msg.className = 'guardado';
+    })
+    .saveEdit(responseId, edit);
+}
+
+/* ---------- datos de demostración (solo fuera de Apps Script) ---------- */
+function respuestaDemo(id, fecha, valores){
+  var titulos = {
+    nombre:'Nombre completo', folio:'Folio NutriSong (si lo conoces)',
+    tipo:'Tipo de informe', semana:'¿Qué semana de tu plan estás reportando?',
+    apego:'Del 0 al 10, ¿qué tanto seguiste tu plan esta semana?',
+    diasApego:'¿Cuántos días seguiste el plan casi completo?',
+    gusto:'Del 0 al 10, ¿qué tanto te gustó tu plan esta semana?',
+    comidaDificil:'¿Qué comida se te dificultó más?',
+    hambre:'¿Cómo estuvo tu hambre durante la semana?',
+    antojos:'¿Tuviste antojos fuertes? ¿De qué y cuándo?',
+    gustaron:'¿Qué alimentos o platillos del plan te gustaron más?',
+    digestion:'¿Cómo estuvo tu digestión?',
+    sintoma:'¿Presentaste algún síntoma o malestar esta semana? Descríbelo.',
+    energia:'Del 0 al 10, ¿cómo estuvo tu energía?',
+    sueno:'¿Cómo dormiste en general?',
+    diasActividad:'¿Cuántos días hiciste actividad física?',
+    peso:'Peso de esta semana en kg (solo si te pesaste; opcional)',
+    motivacion:'Del 0 al 10, ¿qué tan motivado/a te sientes para continuar?',
+    obstaculo:'¿Cuál fue tu mayor obstáculo esta semana?',
+    logro:'¿Cuál fue tu logro de la semana, aunque sea pequeño?',
+    confianza:'Del 0 al 10, ¿qué tanta confianza tienes para continuar?',
+    satisfaccion:'Del 0 al 10, ¿qué tan satisfecho/a estás con tu avance?',
+    estres:'Del 0 al 10, ¿cómo estuvo tu nivel de estrés?',
+    familia:'Comer con familia: qué pasa (quién cocina, presión para repetir, celebraciones…)',
+    estrategiaFamilia:'Tu estrategia para comer con familia',
+    meta:'Tu meta concreta para el siguiente periodo',
+    compromiso:'Tu compromiso para el siguiente periodo',
+    autoriza:'¿Autorizas que preparemos un resumen de este seguimiento para compartirlo con tu psicóloga/o?'
+  };
+  var answers = {};
+  Object.keys(valores).forEach(function(k){ answers[titulos[k] || k] = String(valores[k]); });
+  return {id:id, timestamp:fecha, email:'', answers:answers};
+}
+function datosDemo(){
+  return {
+    formTitle:'NutriSong — Informe de seguimiento (demostración)',
+    generatedAt:new Date().toISOString(),
+    edits:{},
+    responses:[
+      respuestaDemo('demo1','2026-11-23T17:00:00Z',{
+        nombre:'Paciente Ejemplo', folio:'F-000', tipo:'Semanal', semana:'Semana 1',
+        apego:5, diasApego:3, gusto:6, comidaDificil:'Cena', hambre:'Mucha',
+        antojos:'Pan dulce en la noche', gustaron:'El pollo a la plancha',
+        digestion:'Inflamación', sintoma:'', energia:5, sueno:'Regular',
+        diasActividad:1, peso:82.4, motivacion:6,
+        obstaculo:'Cenas con mi familia', logro:'Desayuné en casa toda la semana',
+        confianza:5, satisfaccion:5, estres:7,
+        familia:'Mi mamá cocina y me sirve doble porción',
+        estrategiaFamilia:'Servirme yo y pedir ensalada extra',
+        meta:'Cenar ligero 5 días', compromiso:'Preparar mi cena los domingos',
+        autoriza:'Sí, autorizo'}),
+      respuestaDemo('demo2','2026-11-30T17:00:00Z',{
+        nombre:'Paciente Ejemplo', folio:'F-000', tipo:'Semanal', semana:'Semana 2',
+        apego:7, diasApego:5, gusto:8, comidaDificil:'Cena', hambre:'Adecuada',
+        antojos:'Menos, solo el viernes', gustaron:'Los tacos de pescado',
+        digestion:'Bien', sintoma:'', energia:7, sueno:'Bien',
+        diasActividad:3, peso:81.6, motivacion:8,
+        obstaculo:'La comida rápida del trabajo', logro:'Dije que no al refresco',
+        confianza:7, satisfaccion:7, estres:5,
+        familia:'Ya me sirvo yo sin problema',
+        estrategiaFamilia:'Seguir sirviéndome yo',
+        meta:'Mantener 5 días de apego', compromiso:'Llevar mi comida al trabajo',
+        autoriza:'Sí, autorizo'}),
+      respuestaDemo('demo3','2026-12-07T17:00:00Z',{
+        nombre:'Paciente Ejemplo', folio:'F-000', tipo:'Semanal', semana:'Semana 3',
+        apego:8, diasApego:6, gusto:8, comidaDificil:'Ninguna', hambre:'Adecuada',
+        antojos:'Casi ninguno', gustaron:'Todo el menú de la semana',
+        digestion:'Bien', sintoma:'', energia:8, sueno:'Bien',
+        diasActividad:4, peso:80.9, motivacion:9,
+        obstaculo:'Ninguno fuerte esta semana', logro:'La ropa me queda mejor',
+        confianza:8, satisfaccion:8, estres:4,
+        familia:'Mi familia ya come más parecido a mi plan',
+        estrategiaFamilia:'Cocinar juntos el domingo',
+        meta:'Llegar a la consulta con 6 días de apego',
+        compromiso:'No fallar dos días seguidos', autoriza:'Sí, autorizo'})
+    ]
+  };
+}
+
+/* ---------- arranque ---------- */
+function aplicarDatos(datos){
+  estado.datos = datos;
+  estado.pacientes = agrupar(datos.responses || []);
+  document.getElementById('resumenCarga').textContent =
+    estado.pacientes.length + ' paciente(s) · ' +
+    (datos.responses || []).length + ' respuesta(s) · actualizado ' +
+    new Date().toLocaleTimeString('es-MX');
+  if (estado.pacientes.length){
+    var sigue = estado.pacienteActivo &&
+      estado.pacientes.some(function(p){ return p.clave === estado.pacienteActivo; });
+    seleccionarPaciente(sigue ? estado.pacienteActivo : estado.pacientes[0].clave);
+  } else {
+    renderLista();
+    document.getElementById('principal').innerHTML =
+      '<p class="vacio">Aún no hay respuestas. En cuanto un paciente responda ' +
+      'el cuestionario de seguimiento, su informe aparecerá aquí automáticamente.</p>';
+  }
+}
+function cargar(){
+  if (typeof google !== 'undefined' && google.script){
+    google.script.run
+      .withSuccessHandler(aplicarDatos)
+      .withFailureHandler(function(err){
+        document.getElementById('principal').innerHTML =
+          '<p class="vacio">No se pudieron cargar las respuestas: ' +
+          esc(err.message) + '</p>';
+      })
+      .getData();
+  } else {
+    document.getElementById('demoBanner').style.display = 'block';
+    aplicarDatos(datosDemo());
+  }
+}
+document.getElementById('buscador').addEventListener('input', renderLista);
+document.getElementById('btnRecargar').addEventListener('click', cargar);
+cargar();
+</script>
+</body>
+</html>
