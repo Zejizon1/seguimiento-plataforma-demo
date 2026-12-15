@@ -93,6 +93,18 @@
   .leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:8px}
   .leyenda i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px}
   .print-only{display:none}
+  .nuevo-link{border-top:1px solid var(--borde);margin-top:16px;padding-top:14px}
+  .nuevo-link h2{margin-bottom:4px}
+  .nuevo-link label{display:block;font-size:12px;font-weight:700;color:var(--suave);
+    text-transform:uppercase;letter-spacing:.3px;margin:10px 0 4px}
+  .nuevo-link input,.nuevo-link select{width:100%;padding:10px 12px;
+    border:1px solid var(--borde);border-radius:10px;font-size:14px;background:#fff}
+  .nuevo-link button{width:100%;margin-top:12px}
+  .aviso-link{display:none;margin-top:10px;font-size:13px;line-height:1.5;
+    border-radius:10px;padding:9px 11px;word-break:break-all}
+  .aviso-link.ok{display:block;background:#d9f0e3;color:var(--ok);font-weight:700}
+  .aviso-link.error{display:block;background:#fde8e8;color:var(--riesgo);font-weight:700}
+  #msgLinkPersonal{align-self:center}
   @media (max-width:900px){
     .layout{grid-template-columns:1fr}
     .grid2{grid-template-columns:1fr}
@@ -127,6 +139,27 @@
     <div id="listaPacientes"><p class="vacio">Cargando respuestas…</p></div>
     <button class="accion secundario" id="btnRecargar" type="button">↻ Actualizar</button>
     <p class="vacio" id="resumenCarga" style="margin-top:10px"></p>
+
+    <div class="nuevo-link">
+      <h2>Nuevo link personal</h2>
+      <p class="vacio">Para un paciente aún sin respuestas: genera su link con
+        folio y mándaselo. Al responder, su informe caerá en su ficha y su
+        evolución se irá comparando periodo a periodo.</p>
+      <label for="nlNombre">Nombre del paciente</label>
+      <input id="nlNombre" type="text" placeholder="Ej.: Ana Fernanda" autocomplete="off">
+      <label for="nlFolio">Folio NutriSong</label>
+      <input id="nlFolio" type="text" placeholder="Ej.: F-012" autocomplete="off">
+      <label for="nlTipo">Periodo de seguimiento</label>
+      <select id="nlTipo">
+        <option value="semanal">Semanal</option>
+        <option value="quincenal">Quincenal</option>
+        <option value="mensual">Mensual</option>
+        <option value="bimestral">Bimestral</option>
+        <option value="semestral">Semestral</option>
+      </select>
+      <button class="accion" id="btnNuevoLink" type="button">🔗 Generar y copiar link</button>
+      <div class="aviso-link" id="msgNuevoLink" role="status"></div>
+    </div>
   </aside>
   <main class="panel" id="principal">
     <p class="vacio">Cargando…</p>
@@ -570,6 +603,8 @@ function renderInforme(){
           ['Pendiente','Revisado','Enviado'].map(function(s){
             return '<option' + (estadoDe(resp) === s ? ' selected' : '') + '>' + s + '</option>';
           }).join('') + '</select>' +
+        '<button type="button" class="accion secundario" id="btnLinkPersonal">🔗 Copiar link personal</button>' +
+        '<span class="aviso-link" id="msgLinkPersonal" role="status"></span>' +
         '<button type="button" class="accion secundario" id="btnImprimir">🖨 Imprimir</button>' +
         '<button type="button" class="accion" id="btnPDF">⬇ PDF para compartir</button>' +
       '</div></div>' +
@@ -638,6 +673,9 @@ function renderInforme(){
       estado.respuestaActiva = btn.dataset.id; renderInforme();
     });
   });
+  document.getElementById('btnLinkPersonal').addEventListener('click', function(){
+    copiarLinkPaciente(p, resp);
+  });
   document.getElementById('btnImprimir').addEventListener('click', function(){
     imprimirInforme(p, resp);
   });
@@ -650,6 +688,75 @@ function renderInforme(){
   document.getElementById('selEstado').addEventListener('change', function(){
     guardarEdicion(resp.id, true);
   });
+}
+
+/* ---------- link personal por paciente ----------
+   El folio es la llave: el cuestionario lo precarga desde la URL y
+   cada respuesta queda agrupada en la ficha de ese paciente, para
+   comparar su evolución periodo a periodo. Al integrar a NutriSong+,
+   el mismo folio vinculará el informe al perfil del paciente. */
+var BASE_LINK_PERSONAL = 'https://zejizon1.github.io/seguimiento-nutrisong/';
+function construirLinkPersonal(nombre, folio, tipo){
+  return BASE_LINK_PERSONAL +
+    '?folio=' + encodeURIComponent(String(folio).trim()) +
+    '&nombre=' + encodeURIComponent(String(nombre || '').trim()) +
+    '&tipo=' + encodeURIComponent(normalizar(tipo || 'semanal'));
+}
+function mostrarAvisoLink(id, texto, esError){
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = texto;
+  el.className = 'aviso-link ' + (esError ? 'error' : 'ok');
+}
+function copiarTexto(texto, idAviso, mensajeOk){
+  function listo(){ mostrarAvisoLink(idAviso, mensajeOk + ' ' + texto, false); }
+  function fallo(){
+    mostrarAvisoLink(idAviso,
+      'No se pudo copiar automático; copia el link a mano: ' + texto, true);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(texto).then(listo, function(){
+      copiarTextoRespaldo(texto) ? listo() : fallo();
+    });
+  } else {
+    copiarTextoRespaldo(texto) ? listo() : fallo();
+  }
+}
+function copiarTextoRespaldo(texto){
+  var ta = document.createElement('textarea');
+  ta.value = texto;
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+function copiarLinkPaciente(p, resp){
+  if (!p.folio || !String(p.folio).trim()){
+    mostrarAvisoLink('msgLinkPersonal',
+      '⚠ Falta el folio de este paciente: sin folio su evolución no se ' +
+      'puede vincular. Genera su link con «Nuevo link personal» usando ' +
+      'su folio NutriSong.', true);
+    return;
+  }
+  var tipo = campo(resp,'tipo') || 'semanal';
+  copiarTexto(construirLinkPersonal(p.nombre, p.folio, tipo),
+    'msgLinkPersonal', '✓ Link personal copiado:');
+}
+function generarNuevoLink(){
+  var nombre = document.getElementById('nlNombre').value.trim();
+  var folio = document.getElementById('nlFolio').value.trim();
+  var tipo = document.getElementById('nlTipo').value;
+  if (!nombre || !folio){
+    mostrarAvisoLink('msgNuevoLink',
+      '⚠ Escribe nombre y folio: el folio es la llave que vincula su ' +
+      'evolución y, después, su perfil en NutriSong+.', true);
+    return;
+  }
+  copiarTexto(construirLinkPersonal(nombre, folio, tipo),
+    'msgNuevoLink', '✓ Link personal copiado:');
 }
 
 /* Imprimir / guardar PDF: hoja limpia NutriSong vía @media print.
@@ -814,6 +921,7 @@ function cargar(){
 }
 document.getElementById('buscador').addEventListener('input', renderLista);
 document.getElementById('btnRecargar').addEventListener('click', cargar);
+document.getElementById('btnNuevoLink').addEventListener('click', generarNuevoLink);
 cargar();
 </script>
 </body>
