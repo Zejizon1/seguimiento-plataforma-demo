@@ -135,6 +135,44 @@
   /* Documento de impresión/PDF: solo existe en papel. La pantalla
      de edición no se imprime; el PDF es una hoja clínica completa
      construida en construirPrintDoc() con los textos ya editados. */
+  /* Panel tipo InBody: barras con rangos, marcador actual y anterior */
+  .inbody{border:1px solid var(--borde);border-radius:14px;padding:14px 16px;
+    background:linear-gradient(180deg,#fff,#fffaf8)}
+  .inbody h4{margin:0 0 4px;font-size:15px;color:var(--vino)}
+  .inbody .ib-sub{font-size:12px;color:var(--suave);margin-bottom:10px}
+  .ib-row{display:grid;grid-template-columns:150px 1fr 92px;gap:10px;
+    align-items:center;padding:7px 0;border-bottom:1px dashed var(--borde)}
+  .ib-row:last-child{border-bottom:0}
+  .ib-label{font-size:13px;font-weight:700}
+  .ib-label small{display:block;font-weight:400;color:var(--suave);font-size:11px}
+  .ib-track{position:relative;height:16px;border-radius:999px;overflow:visible;
+    display:flex}
+  .ib-zona{height:100%}
+  .ib-zona:first-child{border-radius:999px 0 0 999px}
+  .ib-zona:last-child{border-radius:0 999px 999px 0}
+  .ib-z-bajo{background:#f3c1c1}.ib-z-mod{background:#f7dfae}
+  .ib-z-bueno{background:#cde7d4}.ib-z-alto{background:#8fd0a8}
+  .ib-marker{position:absolute;top:50%;width:14px;height:14px;background:var(--vino);
+    border:2.5px solid #fff;border-radius:50%;transform:translate(-50%,-50%);
+    box-shadow:0 1px 4px rgba(0,0,0,.35);z-index:2}
+  .ib-prev{position:absolute;top:-4px;width:3px;height:24px;background:#241f1e;
+    border-radius:2px;transform:translateX(-50%);opacity:.75;z-index:1}
+  .ib-escala{display:flex;justify-content:space-between;font-size:10px;
+    color:var(--suave);margin-top:3px}
+  .ib-valor{text-align:right;font-size:15px;font-weight:800;color:var(--vino)}
+  .ib-valor small{display:block;font-size:11px;font-weight:700}
+  .ib-leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;
+    color:var(--suave);margin-top:10px}
+  .ib-leyenda i{display:inline-block;width:11px;height:11px;border-radius:3px;
+    margin-right:4px;vertical-align:-1px}
+  table.ib-comp{width:100%;border-collapse:collapse;font-size:13.5px}
+  table.ib-comp th{text-align:left;color:var(--suave);font-size:11px;
+    text-transform:uppercase;letter-spacing:.6px;padding:6px 8px 6px 0;
+    border-bottom:2px solid var(--borde)}
+  table.ib-comp td{padding:6px 8px 6px 0;border-bottom:1px solid var(--borde);
+    vertical-align:middle}
+  table.ib-comp td.actual{font-weight:800;color:var(--vino);font-size:15px}
+  @media (max-width:640px){.ib-row{grid-template-columns:104px 1fr 74px}}
   .print-doc{display:none}
   @media print{
     @page{
@@ -237,6 +275,16 @@
       padding:12px 14px 8px;break-inside:avoid}
     .pd-grafica .leyenda{margin-top:4px}
 
+    /* Panel tipo InBody en papel */
+    .pd-inbody{border:1.5px solid var(--vino);border-radius:12px;
+      padding:12px 16px 8px;break-inside:avoid;background:#fffaf8}
+    .pd-inbody .ib-row{grid-template-columns:170px 1fr 100px;padding:6px 0}
+    .pd-inbody .ib-label{font-size:10.5pt}
+    .pd-inbody .ib-valor{font-size:12.5pt}
+    table.ib-comp{font-size:10.5pt}
+    table.ib-comp td.actual{font-size:12pt}
+    .pd-comp-barras{border:1px solid var(--borde);border-radius:10px;
+      padding:10px 14px 4px;margin-top:10px;break-inside:avoid}
     /* Firma y pie */
     .pd-firma{margin-top:34px;break-inside:avoid}
     .pd-firma .linea{width:270px;border-top:1.5px solid #141414;
@@ -558,9 +606,10 @@ var SERIES = [
   {k:'apego', etiqueta:'Apego', color:'#9b1b30'},
   {k:'motivacion', etiqueta:'Motivación', color:'#ff6f61'},
   {k:'energia', etiqueta:'Energía', color:'#e8a13a'},
-  {k:'confianza', etiqueta:'Confianza', color:'#1e7d4f'}
+  {k:'confianza', etiqueta:'Confianza', color:'#1e7d4f'},
+  {k:'estres', etiqueta:'Estrés (menor es mejor)', color:'#6f625e', punteada:true}
 ];
-function graficaEvolucion(respuestas){
+function graficaEvolucion(respuestas, idxActual){
   var W = 640, H = 240, m = {t:14, r:16, b:34, l:34};
   var iw = W - m.l - m.r, ih = H - m.t - m.b;
   var n = respuestas.length;
@@ -568,6 +617,19 @@ function graficaEvolucion(respuestas){
   function y(v){ return m.t + ih * (1 - v / 10); }
   var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" ' +
     'aria-label="Gráfica de evolución de escalas">';
+  /* Banda favorable 8–10 y banda de riesgo 0–4, tipo InBody. */
+  svg += '<rect x="' + m.l + '" y="' + y(10) + '" width="' + iw +
+    '" height="' + (y(8)-y(10)) + '" fill="#cde7d4" opacity=".65"/>' +
+    '<rect x="' + m.l + '" y="' + y(4) + '" width="' + iw +
+    '" height="' + (y(0)-y(4)) + '" fill="#f3c1c1" opacity=".45"/>' +
+    '<text x="' + (W-m.r-2) + '" y="' + (y(9)+4) + '" font-size="10" ' +
+    'fill="#1e7d4f" text-anchor="end">zona favorable</text>';
+  if (typeof idxActual === 'number' && respuestas[idxActual])
+    svg += '<line x1="' + x(idxActual) + '" y1="' + m.t + '" x2="' +
+      x(idxActual) + '" y2="' + (m.t+ih) + '" stroke="#7a1220" ' +
+      'stroke-width="1.5" stroke-dasharray="4 3"/>' +
+      '<text x="' + x(idxActual) + '" y="' + (m.t-3) + '" font-size="10" ' +
+      'font-weight="700" fill="#7a1220" text-anchor="middle">este informe</text>';
   [0,5,10].forEach(function(v){
     svg += '<line x1="' + m.l + '" y1="' + y(v) + '" x2="' + (W-m.r) + '" y2="' + y(v) +
       '" stroke="#e3dcd9" stroke-width="1"/>' +
@@ -585,7 +647,8 @@ function graficaEvolucion(respuestas){
       if (v !== null) puntos.push({x:x(i), y:y(v), v:v});
     });
     if (puntos.length > 1)
-      svg += '<polyline fill="none" stroke="' + s.color + '" stroke-width="2.5" points="' +
+      svg += '<polyline fill="none" stroke="' + s.color + '" stroke-width="2.5"' +
+        (s.punteada ? ' stroke-dasharray="6 4"' : '') + ' points="' +
         puntos.map(function(p){ return p.x + ',' + p.y; }).join(' ') + '"/>';
     puntos.forEach(function(p){
       svg += '<circle cx="' + p.x + '" cy="' + p.y + '" r="4" fill="' + s.color + '"/>' +
@@ -599,6 +662,186 @@ function graficaEvolucion(respuestas){
   return svg;
 }
 
+
+/* ============================================================
+   Panel tipo InBody y comparativa entre periodos
+   Barras con rangos de interpretación (bajo / moderado / bueno /
+   alto), marcador del periodo actual, raya del periodo anterior
+   y delta. El estrés se interpreta invertido: menor es mejor.
+   Rangos de lectura del autorreporte, no valores clínicos.
+   ============================================================ */
+var ZONAS = [
+  {hasta:4, clase:'ib-z-bajo', etiqueta:'Bajo'},
+  {hasta:6, clase:'ib-z-mod', etiqueta:'Moderado'},
+  {hasta:8, clase:'ib-z-bueno', etiqueta:'Bueno'},
+  {hasta:10, clase:'ib-z-alto', etiqueta:'Alto'}
+];
+function zonasHTML(invertido){
+  var desde = 0;
+  return ZONAS.map(function(z){
+    var ancho = (z.hasta - desde) * 10; desde = z.hasta;
+    var clase = invertido
+      ? {'ib-z-bajo':'ib-z-alto','ib-z-mod':'ib-z-bueno',
+         'ib-z-bueno':'ib-z-mod','ib-z-alto':'ib-z-bajo'}[z.clase]
+      : z.clase;
+    return '<div class="ib-zona ' + clase + '" style="width:' + ancho + '%"></div>';
+  }).join('');
+}
+function lecturaRango(v, invertido){
+  if (v === null) return '';
+  var nivel = nivelEscala(v);
+  if (invertido)
+    return v <= 3 ? 'Contenido' : v <= 5 ? 'Moderado' :
+           v <= 7 ? 'Elevado' : 'Alto, a cuidar';
+  return mayusculaInicial(nivel);
+}
+function deltaHTML(d, invertido){
+  if (d === null) return '';
+  if (d === 0) return '<small class="delta igual">= sin cambio</small>';
+  var bueno = invertido ? d < 0 : d > 0;
+  return '<small class="delta ' + (bueno ? 'sube' : 'baja') + '">' +
+    (d > 0 ? '▲ +' : '▼ ') + d + ' vs. anterior</small>';
+}
+function filaInBody(etiqueta, sub, v, vPrevia, max, invertido, sufijo){
+  if (v === null) return '';
+  var pct = Math.max(0, Math.min(100, v / max * 100));
+  var d = vPrevia === null ? null : Math.round((v - vPrevia) * 10) / 10;
+  return '<div class="ib-row"><div class="ib-label">' + esc(etiqueta) +
+    (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>' +
+    '<div><div class="ib-track">' + zonasHTML(invertido) +
+    (vPrevia !== null
+      ? '<div class="ib-prev" style="left:' +
+        Math.max(0, Math.min(100, vPrevia / max * 100)) + '%" ' +
+        'title="Periodo anterior: ' + vPrevia + '"></div>' : '') +
+    '<div class="ib-marker" style="left:' + pct + '%"></div></div>' +
+    '<div class="ib-escala"><span>0</span><span>' + (max/2) +
+    '</span><span>' + max + '</span></div></div>' +
+    '<div class="ib-valor">' + v + '<small style="color:var(--suave)">' +
+    esc(sufijo || ('/10 · ' + lecturaRango(v, invertido))) + '</small>' +
+    deltaHTML(d, invertido) + '</div></div>';
+}
+function panelInBody(resp, previa){
+  var filas = ESCALAS.map(function(e){
+    return filaInBody(e.etiqueta.replace(' (menor es mejor)',''),
+      e.estres ? 'menor es mejor' : '', numero(resp, e.k),
+      previa ? numero(previa, e.k) : null, 10, !!e.estres);
+  }).join('');
+  filas += filaInBody('Días de plan casi completo', 'de 7 días',
+    numero(resp,'diasApego'), previa ? numero(previa,'diasApego') : null,
+    7, false, '/7 días');
+  filas += filaInBody('Días de actividad física', 'de 7 días',
+    numero(resp,'diasActividad'),
+    previa ? numero(previa,'diasActividad') : null, 7, false, '/7 días');
+  if (!filas) return '<p class="vacio">Sin escalas respondidas en este periodo.</p>';
+  return '<div class="inbody"><h4>Panel de indicadores del periodo</h4>' +
+    '<div class="ib-sub">Cada barra muestra el rango de interpretación; ' +
+    'el punto vino es este periodo y la raya negra, el periodo anterior.</div>' +
+    filas +
+    '<div class="ib-leyenda">' +
+    '<span><i style="background:#f3c1c1"></i>Bajo (0–4)</span>' +
+    '<span><i style="background:#f7dfae"></i>Moderado (4–6)</span>' +
+    '<span><i style="background:#cde7d4"></i>Bueno (6–8)</span>' +
+    '<span><i style="background:#8fd0a8"></i>Alto (8–10)</span>' +
+    '<span>En estrés los colores se invierten: menor es mejor.</span></div></div>';
+}
+/* Tabla comparativa anterior / actual / posterior con deltas. */
+var INDICADORES_COMP = [
+  {k:'apego', e:'Apego al plan', max:10},
+  {k:'diasApego', e:'Días de plan casi completo', max:7, sufijo:' días'},
+  {k:'motivacion', e:'Motivación', max:10},
+  {k:'confianza', e:'Confianza para continuar', max:10},
+  {k:'satisfaccion', e:'Satisfacción con su avance', max:10},
+  {k:'gusto', e:'Gusto por el plan', max:10},
+  {k:'energia', e:'Energía', max:10},
+  {k:'estres', e:'Estrés (menor es mejor)', max:10, invertido:true},
+  {k:'diasActividad', e:'Días de actividad física', max:7, sufijo:' días'},
+  {k:'peso', e:'Peso autorreportado', sufijo:' kg', sinDeltaJuicio:true}
+];
+function fmtValor(v, ind){
+  return v === null ? '—' : v + (ind.sufijo || '/10');
+}
+function tablaComparativa(p, idx){
+  var resp = p.respuestas[idx];
+  var previa = idx > 0 ? p.respuestas[idx-1] : null;
+  var siguiente = idx < p.respuestas.length - 1 ? p.respuestas[idx+1] : null;
+  var filas = INDICADORES_COMP.map(function(ind){
+    var actual = numero(resp, ind.k);
+    var ant = previa ? numero(previa, ind.k) : null;
+    var post = siguiente ? numero(siguiente, ind.k) : null;
+    if (actual === null && ant === null && post === null) return '';
+    var d = (actual !== null && ant !== null)
+      ? Math.round((actual - ant) * 10) / 10 : null;
+    var cambio = '—';
+    if (d !== null && d !== 0){
+      if (ind.sinDeltaJuicio)
+        cambio = '<span class="delta igual">' + (d > 0 ? '+' : '') + d +
+          (ind.sufijo || '') + '</span>';
+      else {
+        var bueno = ind.invertido ? d < 0 : d > 0;
+        cambio = '<span class="delta ' + (bueno ? 'sube' : 'baja') + '">' +
+          (d > 0 ? '▲ +' : '▼ ') + d + '</span>';
+      }
+    } else if (d === 0) cambio = '<span class="delta igual">= 0</span>';
+    return '<tr><td><strong>' + esc(ind.e) + '</strong></td>' +
+      '<td>' + fmtValor(ant, ind) + '</td>' +
+      '<td class="actual">' + fmtValor(actual, ind) + '</td>' +
+      '<td>' + cambio + '</td>' +
+      (siguiente ? '<td>' + fmtValor(post, ind) + '</td>' : '') +
+      '<td>' + (ind.max === 10 && actual !== null
+        ? esc(lecturaRango(actual, !!ind.invertido)) : '—') + '</td></tr>';
+  }).join('');
+  if (!filas) return '';
+  return '<table class="ib-comp"><tr><th>Indicador</th>' +
+    '<th>Anterior' + (previa ? '<br>' + esc(fechaCorta(previa.timestamp)) : '') + '</th>' +
+    '<th>Actual<br>' + esc(fechaCorta(resp.timestamp)) + '</th>' +
+    '<th>Cambio</th>' +
+    (siguiente ? '<th>Posterior<br>' + esc(fechaCorta(siguiente.timestamp)) + '</th>' : '') +
+    '<th>Lectura</th></tr>' + filas + '</table>';
+}
+/* Barras agrupadas anterior vs. actual por escala (SVG). */
+function barrasComparativas(resp, previa){
+  if (!previa) return '';
+  var datos = ESCALAS.map(function(e){
+    return {e:e.etiqueta.replace(' (menor es mejor)',''),
+      a:numero(previa, e.k), b:numero(resp, e.k), estres:!!e.estres};
+  }).filter(function(d){ return d.a !== null || d.b !== null; });
+  if (!datos.length) return '';
+  var W = 640, filaH = 34, m = {t:26, r:44, b:8, l:150};
+  var H = m.t + datos.length * filaH + m.b;
+  var iw = W - m.l - m.r;
+  function x(v){ return m.l + iw * v / 10; }
+  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" ' +
+    'aria-label="Comparativa de escalas anterior contra actual">';
+  svg += '<rect x="' + x(8) + '" y="' + (m.t-6) + '" width="' + (x(10)-x(8)) +
+    '" height="' + (datos.length*filaH) + '" fill="#cde7d4" opacity=".55"/>';
+  [0,5,10].forEach(function(v){
+    svg += '<line x1="' + x(v) + '" y1="' + (m.t-6) + '" x2="' + x(v) +
+      '" y2="' + (m.t + datos.length*filaH) + '" stroke="#e3dcd9"/>' +
+      '<text x="' + x(v) + '" y="' + (m.t-12) + '" font-size="11" ' +
+      'fill="#6f625e" text-anchor="middle">' + v + '</text>';
+  });
+  datos.forEach(function(d, i){
+    var y0 = m.t + i * filaH;
+    svg += '<text x="' + (m.l-8) + '" y="' + (y0+19) + '" font-size="12" ' +
+      'font-weight="700" fill="#241f1e" text-anchor="end">' + esc(d.e) + '</text>';
+    if (d.a !== null)
+      svg += '<rect x="' + m.l + '" y="' + (y0+3) + '" width="' +
+        Math.max(2, x(d.a)-m.l) + '" height="10" rx="5" fill="#cbbdb8"/>' +
+        '<text x="' + (x(d.a)+5) + '" y="' + (y0+12) + '" font-size="11" ' +
+        'fill="#6f625e">' + d.a + '</text>';
+    if (d.b !== null)
+      svg += '<rect x="' + m.l + '" y="' + (y0+16) + '" width="' +
+        Math.max(2, x(d.b)-m.l) + '" height="11" rx="5" fill="' +
+        (d.estres ? '#e8a13a' : '#9b1b30') + '"/>' +
+        '<text x="' + (x(d.b)+5) + '" y="' + (y0+26) + '" font-size="12" ' +
+        'font-weight="800" fill="#7a1220">' + d.b + '</text>';
+  });
+  svg += '</svg><div class="leyenda">' +
+    '<span><i style="background:#cbbdb8"></i>Periodo anterior</span>' +
+    '<span><i style="background:#9b1b30"></i>Este periodo</span>' +
+    '<span><i style="background:#cde7d4"></i>Zona favorable (8–10)</span></div>';
+  return svg;
+}
 
 /* ============================================================
    Nota narrativa automática (estilo historia clínica NS+)
@@ -1066,12 +1309,34 @@ function notaEvolucion(resp, previa, paciente){
 }
 
 /* 2) Comparación: tendencia interpretada, no lista de deltas. */
-function comparacionProsa(resp, previa){
-  if (!previa)
-    return 'Este es el primer informe de seguimiento registrado, por lo que ' +
-      'funciona como línea base: a partir del siguiente periodo, esta ' +
+function comparacionProsa(resp, previa, siguiente, paciente, idx){
+  if (!previa){
+    var base = 'Este es el primer informe de seguimiento registrado, por lo ' +
+      'que funciona como línea base: a partir del siguiente periodo, esta ' +
       'sección describirá la tendencia del paciente y no solo sus cifras ' +
       'aisladas.';
+    if (siguiente){
+      var dP = delta(siguiente, resp, 'apego');
+      var dPM = delta(siguiente, resp, 'motivacion');
+      base += ' En el periodo posterior (' + fechaCorta(siguiente.timestamp) +
+        '), ' + (dP === null
+          ? 'no hay un apego comparable para contrastar esta línea base'
+          : dP > 0
+            ? 'el apego mejoró de ' + numero(resp,'apego') + ' a ' +
+              numero(siguiente,'apego') + '/10, lo que muestra que el ' +
+              'proceso despegó desde esta línea base'
+            : dP < 0
+              ? 'el apego descendió de ' + numero(resp,'apego') + ' a ' +
+                numero(siguiente,'apego') + '/10, señal de que las ' +
+                'barreras de este primer periodo no se resolvieron'
+              : 'el apego se mantuvo en ' + numero(resp,'apego') +
+                '/10, estabilidad inicial del proceso') +
+        (dPM !== null && dPM !== 0
+          ? ', con la motivación ' + (dPM > 0 ? 'en ascenso a ' : 'en descenso a ') +
+            numero(siguiente,'motivacion') + '/10' : '') + '.';
+    }
+    return base;
+  }
   var defs = [
     ['apego','el apego',false],['diasApego','los días de plan casi completo',false],
     ['gusto','el gusto por el plan',false],
@@ -1142,6 +1407,44 @@ function comparacionProsa(resp, previa){
     frases.push('Merece atención especial la caída de la motivación, ' +
       'porque suele anticipar abandono si no se trabaja el sentido del ' +
       'proceso en la próxima consulta');
+  /* Trayectoria completa y contraste con el periodo posterior. */
+  var tray = trayectoria(paciente, idx, 'apego');
+  if (tray && tray.base !== null && tray.nPrevios >= 2)
+    frases.push('En la trayectoria completa desde su línea base, el apego ' +
+      'pasó de ' + tray.base + '/10 a ' + tray.actual + '/10' +
+      (tray.mejorPrevio !== null && tray.actual >= tray.mejorPrevio
+        ? ', su mejor registro del seguimiento hasta este periodo'
+        : tray.peorPrevio !== null && tray.actual <= tray.peorPrevio
+          ? ', su registro más bajo, lo que obliga a revisar el contexto ' +
+            'completo y no solo esta semana'
+          : '') +
+      '; esa lectura de proceso es la que debe guiar las decisiones, más ' +
+      'que la variación aislada entre dos periodos');
+  if (siguiente){
+    var dPost = delta(siguiente, resp, 'apego');
+    var dPostM = delta(siguiente, resp, 'motivacion');
+    var dPostE = delta(siguiente, resp, 'estres');
+    var movPost = [];
+    if (dPost !== null && dPost !== 0)
+      movPost.push('el apego ' + (dPost > 0 ? 'subió a ' : 'bajó a ') +
+        numero(siguiente,'apego') + '/10');
+    if (dPostM !== null && dPostM !== 0)
+      movPost.push('la motivación ' + (dPostM > 0 ? 'subió a ' : 'bajó a ') +
+        numero(siguiente,'motivacion') + '/10');
+    if (dPostE !== null && dPostE !== 0)
+      movPost.push('el estrés ' + (dPostE > 0 ? 'subió a ' : 'bajó a ') +
+        numero(siguiente,'estres') + '/10');
+    frases.push('En el periodo posterior (' + fechaCorta(siguiente.timestamp) +
+      '), ' + (movPost.length ? listaNatural(movPost)
+        : 'los indicadores se mantuvieron sin cambios relevantes') +
+      ', contraste que ' +
+      (dPost !== null && dPost > 0
+        ? 'confirma que la tendencia de este periodo se sostuvo'
+        : dPost !== null && dPost < 0
+          ? 'muestra que lo ganado aquí no se consolidó y que las ' +
+            'barreras identificadas siguen activas'
+          : 'confirma estabilidad del proceso'));
+  }
   return unirFrases(frases);
 }
 
@@ -1311,6 +1614,269 @@ function acuerdosAuto(resp){
 }
 
 
+/* ============================================================
+   Nota médica avanzada de evolución (SOAP implícito en narrativa)
+   Subjetivo: lo que el paciente refiere. Objetivo: indicadores
+   medidos del autorreporte y su posición en rangos. Análisis:
+   juicio clínico, coherencia interna, comparativa con periodos
+   anterior/posterior y trayectoria. Plan: acuerdos y vigilancia,
+   sin cambios de plan automáticos (los valida Jonathan).
+   ============================================================ */
+function trayectoria(paciente, idx, clave){
+  if (!paciente) return null;
+  var vals = paciente.respuestas.map(function(r){ return numero(r, clave); });
+  var actual = vals[idx];
+  var previos = vals.slice(0, idx).filter(function(v){ return v !== null; });
+  var posteriores = vals.slice(idx+1).filter(function(v){ return v !== null; });
+  if (actual === null) return null;
+  return {actual:actual, base:previos.length ? previos[0] : null,
+    mejorPrevio:previos.length ? Math.max.apply(null, previos) : null,
+    peorPrevio:previos.length ? Math.min.apply(null, previos) : null,
+    posterior:posteriores.length ? posteriores[0] : null,
+    nPrevios:previos.length, nPosteriores:posteriores.length};
+}
+function notaMedicaAvanzada(resp, previa, siguiente, paciente, idx, pron){
+  var p = perfilPeriodo(resp);
+  var parrafos = [];
+
+  /* --- Subjetivo --- */
+  var sub = [];
+  var sintoma = txtReal(resp,'sintoma');
+  var digestion = txt(resp,'digestion');
+  var hambre = txt(resp,'hambre');
+  var antojos = txtReal(resp,'antojos');
+  var detonantes = txtReal(resp,'detonantes');
+  var relacion = txtReal(resp,'relacion');
+  var cuerpo = txtReal(resp,'cuerpo');
+  var cambios = txt(resp,'cambios');
+  var animo = txtReal(resp,'animo');
+  var obstaculo = txtReal(resp,'obstaculo');
+  var logro = txtReal(resp,'logro');
+  sub.push('Paciente en seguimiento nutricional que acude a revisión de ' +
+    'periodo mediante cuestionario estructurado' +
+    (txt(resp,'semana') ? ' (' + frag(txt(resp,'semana')) + ' del plan)' : '') +
+    '. Refiere ' + ({
+      consolidacion:'haber sostenido el plan con constancia, con sensación de dominio creciente sobre su alimentación',
+      avance:'un seguimiento mayoritariamente logrado, con desvíos puntuales que logra identificar',
+      mixto:'un seguimiento parcial, con días de cumplimiento alternados con desvíos que reconoce',
+      fragil:'dificultad importante para sostener el plan en este periodo, con cumplimiento esporádico',
+      'sin-dato':'su experiencia del periodo en los términos que se describen a continuación'
+    }[p.clase]));
+  if (sintoma)
+    sub.push('Como dato clínico prioritario refiere ' + frag(sintoma) +
+      ', síntoma que requiere valoración profesional directa y seguimiento ' +
+      'estrecho, sin subordinarlo al resto del informe');
+  if (digestion)
+    sub.push(normalizar(digestion) === 'bien'
+      ? 'Niega molestias digestivas relevantes en el periodo'
+      : 'Refiere digestión con ' + frag(digestion) +
+        ', a correlacionar con preparaciones, horarios, fibra y estrés ' +
+        'antes de atribuirlo al plan');
+  if (hambre)
+    sub.push('El hambre la describe como ' + frag(hambre) +
+      (normalizar(hambre).indexOf('mucha') >= 0
+        ? ', factor activo que obliga a revisar distribución, volumen y ' +
+          'saciedad de las comidas' : ''));
+  if (antojos && /^(menos|casi ninguno|ninguno)/.test(normalizar(antojos)))
+    sub.push('Reporta antojos escasos en el periodo (' + frag(antojos) + ')');
+  else if (antojos)
+    sub.push('Reporta antojos de ' + frag(antojos) +
+      (detonantes ? ', detonados por ' + frag(detonantes) : ''));
+  else if (detonantes)
+    sub.push('Identifica como detonantes de desvío ' + frag(detonantes));
+  if (relacion)
+    sub.push('Su relación con la comida la vive como ' + frag(relacion));
+  if (cambios && normalizar(cambios).indexOf('aun no noto') < 0)
+    sub.push('Percibe como cambios ' + frag(cambios));
+  else if (cambios)
+    sub.push('Aún no percibe cambios, dato relevante para el manejo de expectativas');
+  if (cuerpo) sub.push('Con su cuerpo se sintió ' + frag(cuerpo));
+  if (animo) sub.push('El ánimo lo describe como ' + frag(animo));
+  if (logro && obstaculo)
+    sub.push('Identifica como logro del periodo ' + frag(logro) +
+      ' y como principal obstáculo ' + frag(obstaculo));
+  else if (logro) sub.push('Identifica como logro ' + frag(logro));
+  else if (obstaculo)
+    sub.push('Identifica como principal obstáculo ' + frag(obstaculo));
+  parrafos.push('Subjetivo. ' + unirFrases(sub));
+
+  /* --- Objetivo --- */
+  var obj = [];
+  var indicadores = [];
+  if (p.apego !== null)
+    indicadores.push('apego autorreportado ' + p.apego + '/10 (rango ' +
+      nivelEscala(p.apego) + ')');
+  if (p.dias !== null)
+    indicadores.push(p.dias + ' de 7 días con el plan seguido casi por completo');
+  [['motivacion','motivación'],['confianza','confianza para continuar'],
+   ['satisfaccion','satisfacción con el avance'],['gusto','gusto por el plan'],
+   ['energia','energía']].forEach(function(par){
+    if (p[par[0]] !== null)
+      indicadores.push(par[1] + ' ' + p[par[0]] + '/10');
+  });
+  if (p.estres !== null)
+    indicadores.push('estrés ' + p.estres + '/10 (' +
+      lecturaRango(p.estres, true).toLowerCase() + ')');
+  var diasAct = numero(resp,'diasActividad');
+  if (diasAct !== null)
+    indicadores.push('actividad física ' + diasAct + ' día(s) en el periodo' +
+      (txtReal(resp,'actividad') ? ' (' + frag(txtReal(resp,'actividad')) + ')' : ''));
+  var peso = numero(resp,'peso');
+  if (peso !== null)
+    indicadores.push('peso autorreportado ' + peso + ' kg');
+  var sueno = txt(resp,'sueno');
+  if (sueno)
+    indicadores.push('sueño ' +
+      ({bien:'adecuado', regular:'regular', mal:'deficiente'}[normalizar(sueno)] ||
+       frag(sueno)));
+  if (indicadores.length)
+    obj.push('Indicadores del periodo: ' + listaNatural(indicadores) +
+      '. El detalle por rangos de interpretación y su comparación con el ' +
+      'periodo anterior se presenta en el panel de indicadores de este informe');
+  if (pron)
+    obj.push('El índice de continuidad calculado del autorreporte es de ' +
+      pron.indice + '/10 (' + pron.banda.toLowerCase() + ', con ' +
+      pron.cobertura + '), lectura de seguimiento y no diagnóstico');
+  if (cobertura(resp) < 6)
+    obj.push('El cuestionario fue parcial, por lo que los indicadores ' +
+      'disponibles deben completarse con la entrevista en consulta');
+  if (obj.length) parrafos.push('Objetivo. ' + unirFrases(obj));
+
+  /* --- Análisis --- */
+  var ana = [];
+  ana.push({
+    consolidacion:'Se trata de un periodo de consolidación: la adherencia ya no depende de un esfuerzo aislado sino de una estructura cotidiana que el paciente está internalizando, escenario en el que la intervención debe orientarse a proteger lo logrado y anticipar contextos de riesgo, no a intensificar exigencias',
+    avance:'Se trata de un periodo de avance con adherencia funcional: la estructura del plan ya opera en su vida diaria y las fricciones son localizables, por lo que el ajuste fino en los momentos vulnerables rendirá más que cualquier cambio global',
+    mixto:'Se trata de un periodo mixto de adherencia parcial: coexisten capacidad demostrada y barreras activas, y la lectura correcta no es de incumplimiento sino de un plan que aún no encaja del todo con su contexto; la intervención debe dirigirse a ese encaje',
+    fragil:'Se trata de un periodo frágil, en el que la baja adherencia debe leerse como información sobre barreras —logísticas, emocionales o de diseño del plan— y no como falta de voluntad; insistir en el mismo nivel de exigencia sin renegociar metas probablemente profundice el desgaste y el riesgo de abandono',
+    'sin-dato':'La información disponible permite una lectura parcial del periodo, que debe completarse en consulta antes de modificar el plan'
+  }[p.clase]);
+  if (p.intencionSinEjecucion)
+    ana.push('Existe una disociación intención–ejecución: la motivación se mantiene, pero no se traduce en cumplimiento constante, lo que desplaza el foco terapéutico desde la voluntad hacia la logística, el entorno y la simplificación del plan');
+  if (p.ejecucionSinSatisfaccion)
+    ana.push('Llama la atención la disociación ejecución–satisfacción: cumple, pero no percibe avance suficiente, patrón que anticipa abandono si no se visibilizan indicadores distintos al peso y se alinean expectativas');
+  if (p.percepcionVsDias)
+    ana.push('La percepción global de apego no coincide con los días efectivamente completados, discrepancia a explorar para precisar qué entiende el paciente por seguir el plan y ajustar el registro');
+  if (p.presionAlta)
+    ana.push('El nivel de estrés es alto y probablemente compite con el plan; parte de los desvíos debe interpretarse en ese contexto y no como desinterés');
+  if (p.energia !== null && p.energia <= 4 &&
+      (normalizar(sueno) === 'mal' || normalizar(sueno) === 'regular'))
+    ana.push('La energía baja coincide con sueño insuficiente, combinación que fisiológicamente favorece antojos y menor control alimentario, frente a intervenir antes de atribuir los desvíos a disciplina');
+  /* Comparativa interpretada: anterior, trayectoria y posterior. */
+  if (previa){
+    var dA = delta(resp, previa, 'apego');
+    var dM = delta(resp, previa, 'motivacion');
+    var dE = delta(resp, previa, 'estres');
+    var movs = [];
+    if (dA !== null && dA !== 0)
+      movs.push('el apego ' + (dA > 0 ? 'mejoró ' + dA : 'retrocedió ' +
+        Math.abs(dA)) + ' punto' + (Math.abs(dA)===1?'':'s'));
+    if (dM !== null && dM !== 0)
+      movs.push('la motivación ' + (dM > 0 ? 'subió ' + dM : 'bajó ' +
+        Math.abs(dM)) + ' punto' + (Math.abs(dM)===1?'':'s'));
+    if (dE !== null && dE !== 0)
+      movs.push('el estrés ' + (dE > 0 ? 'aumentó ' + dE : 'disminuyó ' +
+        Math.abs(dE)) + ' punto' + (Math.abs(dE)===1?'':'s'));
+    ana.push(movs.length
+      ? 'En comparación con el periodo anterior (' +
+        fechaCorta(previa.timestamp) + '), ' + listaNatural(movs) +
+        ', movimiento que ' +
+        ((dA !== null && dA > 0) || (dM !== null && dM > 0)
+          ? 'confirma una trayectoria de mejora y sugiere que las ' +
+            'estrategias vigentes están funcionando'
+          : (dA !== null && dA < 0) || (dM !== null && dM <= -2)
+            ? 'amerita revisar qué cambió en su contexto antes de ' +
+              'exigir recuperar el nivel previo'
+            : 'mantiene el proceso en una zona de estabilidad, que en ' +
+              'seguimiento nutricional también es un resultado')
+      : 'En comparación con el periodo anterior (' +
+        fechaCorta(previa.timestamp) + '), los indicadores se mantienen ' +
+        'estables, lo que indica que lo logrado no se está perdiendo');
+    var tray = trayectoria(paciente, idx, 'apego');
+    if (tray && tray.base !== null && tray.nPrevios >= 2 &&
+        tray.actual !== tray.base)
+      ana.push('En la trayectoria completa, el apego pasó de ' + tray.base +
+        '/10 en su línea base a ' + tray.actual + '/10 en este periodo' +
+        (tray.mejorPrevio !== null && tray.actual >= tray.mejorPrevio
+          ? ', su mejor registro hasta ahora' : '') +
+        ', lectura de proceso que pesa más que la variación de un solo periodo');
+  } else {
+    ana.push('Este informe constituye la línea base del seguimiento; su ' +
+      'valor principal es fijar el punto de comparación para los ' +
+      'periodos subsecuentes');
+  }
+  if (siguiente){
+    var dPost = delta(siguiente, resp, 'apego');
+    var dPostM = delta(siguiente, resp, 'motivacion');
+    ana.push('El periodo posterior (' + fechaCorta(siguiente.timestamp) +
+      ') permite contrastar este juicio: ' +
+      (dPost === null
+        ? 'no aporta un apego comparable'
+        : dPost > 0
+          ? 'el apego continuó mejorando (' + (p.apego !== null ? p.apego : '—') +
+            ' a ' + numero(siguiente,'apego') + '/10), lo que valida la ' +
+            'lectura favorable de este periodo'
+          : dPost < 0
+            ? 'el apego descendió (' + (p.apego !== null ? p.apego : '—') +
+              ' a ' + numero(siguiente,'apego') + '/10), señal de que las ' +
+              'barreras aquí identificadas no se resolvieron y deben ' +
+              'retomarse con prioridad'
+            : 'el apego se mantuvo, confirmando estabilidad del proceso') +
+      (dPostM !== null && dPostM <= -2
+        ? '; además la motivación cayó ' + Math.abs(dPostM) +
+          ' puntos, dato de alerta para la siguiente consulta' : ''));
+  }
+  parrafos.push('Análisis. ' + unirFrases(ana));
+
+  /* --- Plan --- */
+  var plan = [];
+  var meta = txtReal(resp,'meta');
+  var compromiso = txtReal(resp,'compromiso');
+  var planB = txtReal(resp,'planB');
+  var ajustar = txtReal(resp,'ajustar');
+  var cambiar = txtReal(resp,'cambiar');
+  var ayuda = txtReal(resp,'ayuda');
+  if (meta)
+    plan.push('Se formaliza como meta del siguiente periodo ' + frag(meta) +
+      (compromiso ? ', con el compromiso declarado de ' + frag(compromiso) : '') +
+      (planB ? ' y plan B ante su obstáculo principal consistente en ' +
+        frag(planB) : ''));
+  else if (compromiso)
+    plan.push('Se formaliza el compromiso de ' + frag(compromiso) +
+      (planB ? ', con plan B de ' + frag(planB) : '') +
+      '; la meta concreta se define en consulta');
+  else if (obstaculo)
+    plan.push('Se construirá en consulta una estrategia concreta frente a ' +
+      'su obstáculo principal (' + frag(obstaculo) +
+      '), con una meta alcanzable para el siguiente periodo');
+  [['estrategiaFamilia','la mesa familiar'],
+   ['estrategiaAmigos','amigos y eventos'],
+   ['estrategiaRapida','la comida rápida o de calle']].forEach(function(par){
+    var v = txtReal(resp, par[0]);
+    if (v) plan.push('En ' + par[1] + ' se mantiene su estrategia: ' + frag(v));
+  });
+  if (ajustar)
+    plan.push('El ajuste solicitado por el paciente (' + frag(ajustar) +
+      ') se valora profesionalmente antes de incorporarlo; ningún cambio ' +
+      'del plan se realiza de forma automática');
+  if (cambiar)
+    plan.push('Se revisará la sustitución de ' + frag(cambiar) +
+      ' con equivalencias, cuidando el equilibrio del plan');
+  if (ayuda)
+    plan.push('Se brindará apoyo específico en ' + frag(ayuda) +
+      ' durante la siguiente sesión');
+  if (sintoma)
+    plan.push('El síntoma referido queda en vigilancia y se valora en ' +
+      'consulta; si se intensifica, el paciente debe comunicarse sin ' +
+      'esperar al siguiente seguimiento');
+  plan.push('Se continuará el seguimiento por periodo con este mismo ' +
+    'instrumento para comparar tendencia, y la próxima consulta presencial ' +
+    'integrará mediciones, peso y decisiones sobre el plan');
+  parrafos.push('Plan. ' + unirFrases(plan));
+
+  return parrafos.join('\n\n');
+}
+
 /* ---------- secciones de respuestas (anexo) ---------- */
 var SECCIONES = [
   {titulo:'Alimentación y gustos', campos:[
@@ -1451,30 +2017,16 @@ function renderInforme(){
   if (idx < 0) idx = p.respuestas.length - 1;
   var resp = p.respuestas[idx];
   var previa = idx > 0 ? p.respuestas[idx-1] : null;
+  var siguiente = idx < p.respuestas.length - 1 ? p.respuestas[idx+1] : null;
   var pron = pronostico(resp, previa);
   var edicion = (estado.datos.edits || {})[resp.id] || {};
   var tipo = campo(resp,'tipo') || 'Seguimiento';
   var periodo = [campo(resp,'inicio'), campo(resp,'fin')].filter(Boolean).join(' → ');
 
-  var escalasHTML = ESCALAS.map(function(e){
-    var v = numero(resp, e.k);
-    if (v === null) return '';
-    var d = previa ? delta(resp, previa, e.k) : null;
-    var deltaHTML = '';
-    if (d !== null && d !== 0){
-      var bueno = e.estres ? d < 0 : d > 0;
-      deltaHTML = ' <span class="delta ' + (bueno ? 'sube' : 'baja') + '">' +
-        (d > 0 ? '▲ +' : '▼ ') + d + ' vs. anterior</span>';
-    }
-    return '<div class="escala"><div class="fila"><span>' + e.etiqueta + deltaHTML +
-      '</span><strong>' + v + '/10</strong></div>' +
-      '<div class="barra' + (e.estres ? ' estres' : '') + '"><i style="width:' +
-      (v*10) + '%"></i></div></div>';
-  }).join('');
 
   var alertasLista = alertas(resp);
-  var evolucionAuto = notaEvolucion(resp, previa, p);
-  var comparacionAuto = comparacionProsa(resp, previa);
+  var evolucionAuto = notaMedicaAvanzada(resp, previa, siguiente, p, idx, pron);
+  var comparacionAuto = comparacionProsa(resp, previa, siguiente, p, idx);
   var pronTextoAuto = pronosticoRedactado(resp, previa, pron);
   var notaAuto = notaProfesionalAuto(resp, previa, pron, p);
   var acuerdosAutoTexto = acuerdosAuto(resp);
@@ -1522,9 +2074,9 @@ function renderInforme(){
       '<p class="ayuda-edit no-print">Texto redactado automáticamente desde el ' +
       'cuestionario. Edita solo lo indispensable y guarda; el PDF sale con ' +
       'esta narrativa, no con el listado de respuestas.</p>' +
-      bloqueEditable('txtEvolucion', '1) Nota de evolución del periodo',
+      bloqueEditable('txtEvolucion', '1) Nota médica de evolución (subjetivo · objetivo · análisis · plan)',
         edicion.evolucion || evolucionAuto) +
-      bloqueEditable('txtComparacion', '2) Comparación con el periodo anterior',
+      bloqueEditable('txtComparacion', '2) Comparación interpretada (anterior, trayectoria y posterior)',
         edicion.comparacion || comparacionAuto, 'corta') +
       bloqueEditable('txtPronostico', '3) Pronóstico',
         edicion.pronostico || pronTextoAuto, 'corta') +
@@ -1538,14 +2090,20 @@ function renderInforme(){
         (edicion.updatedAt ? 'Última edición guardada: ' + esc(fechaCorta(edicion.updatedAt)) : '') +
         '</span></div></section>' +
 
-    '<div class="grid2">' +
-      '<section class="tarjeta"><h3>Escalas del periodo</h3>' +
-        (escalasHTML || '<p class="vacio">Sin escalas respondidas.</p>') + '</section>' +
-      '<section class="tarjeta"><h3>Evolución entre informes</h3>' +
-        (p.respuestas.length > 1 ? graficaEvolucion(p.respuestas)
-          : '<p class="vacio">Primer informe de este paciente: la gráfica de ' +
-            'evolución aparecerá a partir del segundo.</p>') + '</section>' +
-    '</div>' +
+    '<section class="tarjeta"><h3>Panel de indicadores tipo InBody</h3>' +
+      panelInBody(resp, previa) + '</section>' +
+    '<section class="tarjeta"><h3>Comparativa entre periodos</h3>' +
+      (tablaComparativa(p, idx) ||
+        '<p class="vacio">Sin indicadores comparables.</p>') +
+      (previa ? '<div style="margin-top:12px">' +
+        barrasComparativas(resp, previa) + '</div>'
+        : '<p class="vacio">Primer informe: la comparativa de barras ' +
+          'aparecerá cuando exista un periodo anterior.</p>') +
+    '</section>' +
+    '<section class="tarjeta"><h3>Evolución entre informes</h3>' +
+      (p.respuestas.length > 1 ? graficaEvolucion(p.respuestas, idx)
+        : '<p class="vacio">Primer informe de este paciente: la gráfica de ' +
+          'evolución aparecerá a partir del segundo.</p>') + '</section>' +
 
     '<details class="anexo no-print"><summary>📎 Anexo: respuestas del ' +
       'cuestionario (solo consulta interna, no sale en el PDF)</summary>' +
@@ -1776,6 +2334,7 @@ function construirPrintDoc(p, resp, textos){
   var idx = p.respuestas.findIndex(function(r){ return r.id === resp.id; });
   if (idx < 0) idx = p.respuestas.length - 1;
   var previa = idx > 0 ? p.respuestas[idx-1] : null;
+  var siguiente = idx < p.respuestas.length - 1 ? p.respuestas[idx+1] : null;
   var pron = pronostico(resp, previa);
   var tipo = campo(resp,'tipo') || 'Seguimiento';
   var periodo = [campo(resp,'inicio'), campo(resp,'fin')]
@@ -1817,25 +2376,6 @@ function construirPrintDoc(p, resp, textos){
       esc(pron.banda) + '</div></div>';
   }
 
-  var filasEscalas = ESCALAS.map(function(e){
-    var v = numero(resp, e.k);
-    if (v === null) return '';
-    var d = previa ? delta(resp, previa, e.k) : null;
-    var cambio = '—';
-    if (d !== null && d !== 0){
-      var bueno = e.estres ? d < 0 : d > 0;
-      cambio = '<span class="delta ' + (bueno ? 'sube' : 'baja') + '">' +
-        (d > 0 ? '▲ +' : '▼ ') + d + '</span>';
-    } else if (d === 0){
-      cambio = '<span class="delta igual">Sin cambio</span>';
-    }
-    return '<tr><td><strong>' + esc(e.etiqueta) + '</strong></td>' +
-      '<td><div class="pd-barra' + (e.estres ? ' estres' : '') +
-        '"><i style="width:' + (v*10) + '%"></i></div></td>' +
-      '<td><strong>' + v + '/10</strong></td>' +
-      '<td>' + esc(mayusculaInicial(nivelEscala(v))) + '</td>' +
-      '<td>' + cambio + '</td></tr>';
-  }).join('');
 
   function seccion(num, titulo, cuerpo){
     return '<section class="pd-seccion"><h2><span class="num">' + num +
@@ -1865,11 +2405,24 @@ function construirPrintDoc(p, resp, textos){
       esc(resumenEjecutivo(resp, previa, pron)) + '</p></div>' +
     (kpis ? '<div class="pd-kpis">' + kpis + '</div>' : '') +
 
-    seccion(1, 'Nota de evolución del periodo',
+    seccion(1, 'Nota médica de evolución',
       parrafosPrint(textos.evolucion)) +
-    seccion(2, 'Comparación con el periodo anterior',
+    seccion(2, 'Panel de indicadores del periodo',
+      '<div class="pd-inbody">' + panelInBody(resp, previa) + '</div>' +
+      '<p class="pd-nota-metodo">Barras con rangos de interpretación del ' +
+      'autorreporte (bajo 0–4, moderado 4–6, bueno 6–8, alto 8–10); el ' +
+      'punto vino marca este periodo y la raya negra el periodo anterior. ' +
+      'En estrés menor es mejor. Son lecturas de seguimiento, no valores ' +
+      'de composición corporal ni diagnóstico.</p>') +
+    seccion(3, 'Comparativa entre periodos',
+      (tablaComparativa(p, idx) ||
+        '<p>Sin indicadores comparables entre periodos.</p>') +
+      (previa
+        ? '<div class="pd-comp-barras">' + barrasComparativas(resp, previa) +
+          '</div>'
+        : '') +
       parrafosPrint(textos.comparacion)) +
-    seccion(3, 'Pronóstico de continuidad',
+    seccion(4, 'Pronóstico de continuidad',
       parrafosPrint(textos.pronostico) +
       (pron
         ? '<p class="pd-nota-metodo">Índice de continuidad ' + pron.indice +
@@ -1879,20 +2432,17 @@ function construirPrintDoc(p, resp, textos){
           '10 % y estrés invertido 10 %. Es una lectura de seguimiento ' +
           'para orientar el apoyo, no un diagnóstico clínico.</p>'
         : '')) +
-    seccion(4, 'Escalas del periodo',
-      filasEscalas
-        ? '<table class="pd-escalas"><tr><th>Escala</th><th>Nivel</th>' +
-          '<th>Valor</th><th>Lectura</th><th>Vs. anterior</th></tr>' +
-          filasEscalas + '</table>'
-        : '<p>En este periodo no se respondieron escalas.</p>') +
     seccion(5, 'Evolución entre informes',
-      idx > 0
+      p.respuestas.length > 1
         ? '<div class="pd-grafica">' +
-            graficaEvolucion(p.respuestas.slice(0, idx+1)) + '</div>' +
-            '<p class="pd-nota-metodo">Trayectoria de apego, motivación, ' +
-            'energía y confianza del primer informe a este periodo. La ' +
-            'lectura clínica de la tendencia está en la comparación ' +
-            'del apartado 2.</p>'
+            graficaEvolucion(p.respuestas, idx) + '</div>' +
+            '<p class="pd-nota-metodo">Trayectoria completa de apego, ' +
+            'motivación, energía, confianza y estrés (línea punteada; en ' +
+            'estrés menor es mejor) en todos los periodos registrados, ' +
+            'con este informe marcado. La banda verde es la zona ' +
+            'favorable (8–10) y la rosa la zona de riesgo (0–4). La ' +
+            'lectura clínica de la tendencia está en la nota médica y ' +
+            'en la comparativa del apartado 3.</p>'
         : '<p>Este es el primer informe de seguimiento registrado; la ' +
           'gráfica de evolución se incorporará a partir del siguiente ' +
           'periodo, cuando exista un punto de comparación.</p>') +
