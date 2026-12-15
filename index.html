@@ -165,7 +165,7 @@
     <input id="buscador" type="search" placeholder="Buscar por nombre o folio…">
     <div id="listaPacientes"><p class="vacio">Cargando respuestas…</p></div>
     <button class="accion secundario" id="btnRecargar" type="button">↻ Actualizar</button>
-    <p class="vacio" id="resumenCarga" style="margin-top:10px"></p>
+    <p class="vacio" id="resumenCarga" style="margin-top:10px" role="status" aria-live="polite"></p>
 
     <div class="nuevo-link">
       <h2>Nuevo link personal</h2>
@@ -290,23 +290,44 @@ function clavePaciente(resp){
   if (folio) return 'folio:' + folio;
   return 'nombre:' + normalizar(campo(resp,'nombre'));
 }
-function agrupar(responses){
+function agrupar(responses, directory){
   var mapa = {};
   responses.forEach(function(r){
     var k = clavePaciente(r);
     if (!mapa[k]) mapa[k] = {clave:k, respuestas:[]};
     mapa[k].respuestas.push(r);
   });
+  // Directorio de pacientes foliados: se fusiona por folio sin
+  // duplicar. Quien aún no responde aparece como «Sin encuesta aún»
+  // para poder copiarle su link personal y programar su envío.
+  (directory || []).forEach(function(item){
+    if (!item) return;
+    var folio = String(item.folio || '').trim();
+    var nombre = String(item.nombre || '').trim();
+    if (!folio || !nombre) return;
+    var k = 'folio:' + normalizar(folio);
+    if (!mapa[k]) mapa[k] = {clave:k, respuestas:[]};
+    mapa[k].enDirectorio = true;
+    mapa[k].nombreDirectorio = nombre;
+    mapa[k].folioDirectorio = folio;
+  });
   var lista = Object.keys(mapa).map(function(k){
     var p = mapa[k];
     p.respuestas.sort(function(a,b){ return a.timestamp < b.timestamp ? -1 : 1; });
     var ultima = p.respuestas[p.respuestas.length-1];
-    p.nombre = campo(ultima,'nombre') || 'Sin nombre';
-    p.folio = campo(ultima,'folio');
-    p.ultimaFecha = ultima.timestamp;
+    p.sinEncuesta = !p.respuestas.length;
+    p.nombre = p.nombreDirectorio ||
+      (ultima ? campo(ultima,'nombre') : '') || 'Sin nombre';
+    p.folio = p.folioDirectorio || (ultima ? campo(ultima,'folio') : '');
+    p.ultimaFecha = ultima ? ultima.timestamp : '';
     return p;
   });
-  lista.sort(function(a,b){ return a.ultimaFecha < b.ultimaFecha ? 1 : -1; });
+  lista.sort(function(a,b){
+    if (a.sinEncuesta !== b.sinEncuesta) return a.sinEncuesta ? 1 : -1;
+    if (!a.sinEncuesta) return a.ultimaFecha < b.ultimaFecha ? 1 : -1;
+    return normalizar(a.folio + ' ' + a.nombre) <
+      normalizar(b.folio + ' ' + b.nombre) ? -1 : 1;
+  });
   return lista;
 }
 
@@ -924,15 +945,17 @@ function renderLista(){
   }
   cont.innerHTML = visibles.map(function(p){
     var ultima = p.respuestas[p.respuestas.length-1];
-    var apego = numero(ultima,'apego'), mot = numero(ultima,'motivacion');
-    var est = estadoDe(ultima);
+    var apego = ultima ? numero(ultima,'apego') : null;
+    var mot = ultima ? numero(ultima,'motivacion') : null;
+    var est = ultima ? estadoDe(ultima) : 'Sin encuesta aún';
     return '<button type="button" class="paciente' +
       (estado.pacienteActivo === p.clave ? ' activo' : '') +
       '" data-clave="' + esc(p.clave) + '">' +
       '<div class="nombre">' + esc(p.nombre) + '</div>' +
       '<div class="meta">' + (p.folio ? 'Folio ' + esc(p.folio) + ' · ' : '') +
-      p.respuestas.length + (p.respuestas.length === 1 ? ' informe' : ' informes') +
-      ' · último ' + esc(fechaCorta(p.ultimaFecha)) + '</div>' +
+      (p.sinEncuesta ? 'Sin encuesta aún'
+        : p.respuestas.length + (p.respuestas.length === 1 ? ' informe' : ' informes') +
+          ' · último ' + esc(fechaCorta(p.ultimaFecha))) + '</div>' +
       '<div class="chips">' +
       (apego !== null ? '<span class="chip">Apego ' + apego + '/10</span>' : '') +
       (mot !== null ? '<span class="chip">Motivación ' + mot + '/10</span>' : '') +
@@ -950,8 +973,38 @@ function pacienteActual(){
 function seleccionarPaciente(clave){
   estado.pacienteActivo = clave;
   var p = pacienteActual();
-  estado.respuestaActiva = p ? p.respuestas[p.respuestas.length-1].id : null;
+  estado.respuestaActiva = (p && p.respuestas.length)
+    ? p.respuestas[p.respuestas.length-1].id : null;
   renderLista(); renderInforme();
+}
+
+/* ---------- ficha de paciente del directorio sin respuestas ---------- */
+function renderFichaSinEncuesta(p){
+  var main = document.getElementById('principal');
+  main.innerHTML =
+    '<div class="informe-cab"><div>' +
+      '<h1>' + esc(p.nombre) + '</h1>' +
+      '<div class="sub">' + (p.folio ? 'Folio ' + esc(p.folio) + ' · ' : '') +
+      'Sin encuesta aún</div></div>' +
+      '<div class="acciones no-print">' +
+        '<button type="button" class="accion secundario" id="btnLinkPersonal">🔗 Copiar link personal</button>' +
+        '<span class="aviso-link" id="msgLinkPersonal" role="status"></span>' +
+        controlAutoEnvioHTML(p, null) +
+      '</div></div>' +
+    '<section class="tarjeta"><h3>Esperando su primera encuesta</h3>' +
+      '<p>Este paciente está en tu directorio foliado, pero todavía no ' +
+      'responde el cuestionario de seguimiento. Cópiale su link personal ' +
+      'y mándaselo, o programa aquí su envío automático por periodo. ' +
+      'En cuanto responda, su informe aparecerá en esta misma ficha, ' +
+      'vinculado por su folio, listo para revisar, editar e imprimir.</p>' +
+    '</section>';
+  document.getElementById('btnLinkPersonal').addEventListener('click', function(){
+    copiarLinkPaciente(p, null);
+  });
+  var chkAuto = document.getElementById('chkAutoEnvio');
+  var selAuto = document.getElementById('selAutoPeriodo');
+  if (chkAuto) chkAuto.addEventListener('change', function(){ guardarAutoEnvio(p); });
+  if (selAuto) selAuto.addEventListener('change', function(){ guardarAutoEnvio(p); });
 }
 
 /* ---------- render: informe ---------- */
@@ -962,6 +1015,7 @@ function renderInforme(){
     main.innerHTML = '<p class="vacio">Selecciona un paciente para ver su informe.</p>';
     return;
   }
+  if (!p.respuestas.length){ renderFichaSinEncuesta(p); return; }
   var idx = p.respuestas.findIndex(function(r){ return r.id === estado.respuestaActiva; });
   if (idx < 0) idx = p.respuestas.length - 1;
   var resp = p.respuestas[idx];
@@ -1106,7 +1160,8 @@ function prefAutoEnvio(p, resp){
   var guardada = (estado.datos && estado.datos.autoSend && p.folio)
     ? estado.datos.autoSend[String(p.folio).trim()] : null;
   var periodo = guardada && PERIODOS_ENVIO.indexOf(guardada.periodo) >= 0
-    ? guardada.periodo : normalizar(campo(resp,'tipo') || 'semanal');
+    ? guardada.periodo
+    : normalizar((resp ? campo(resp,'tipo') : '') || 'semanal');
   if (PERIODOS_ENVIO.indexOf(periodo) < 0) periodo = 'semanal';
   return {activo: !!(guardada && guardada.activo), periodo: periodo};
 }
@@ -1325,6 +1380,10 @@ function datosDemo(){
     formTitle:'NutriSong — Informe de seguimiento (demostración)',
     generatedAt:new Date().toISOString(),
     edits:{},
+    directory:[
+      {folio:'F-000', nombre:'Paciente Ejemplo'},
+      {folio:'F-999', nombre:'Paciente Ejemplo Sin Encuesta'}
+    ],
     autoSend:(function(){
       try { return JSON.parse(localStorage.getItem('nutrisong-demo-autoSend') || '{}'); }
       catch (e) { return {}; }
@@ -1373,11 +1432,14 @@ function datosDemo(){
 /* ---------- arranque ---------- */
 function aplicarDatos(datos){
   estado.datos = datos;
-  estado.pacientes = agrupar(datos.responses || []);
+  estado.pacientes = agrupar(datos.responses || [], datos.directory || []);
+  var sinEncuesta = estado.pacientes.filter(function(p){
+    return p.sinEncuesta; }).length;
   document.getElementById('resumenCarga').textContent =
+    'Actualizado ' + new Date().toLocaleTimeString('es-MX') + ' · ' +
     estado.pacientes.length + ' paciente(s) · ' +
-    (datos.responses || []).length + ' respuesta(s) · actualizado ' +
-    new Date().toLocaleTimeString('es-MX');
+    (datos.responses || []).length + ' respuesta(s)' +
+    (sinEncuesta ? ' · ' + sinEncuesta + ' sin encuesta aún' : '');
   if (estado.pacientes.length){
     var sigue = estado.pacienteActivo &&
       estado.pacientes.some(function(p){ return p.clave === estado.pacienteActivo; });
@@ -1385,23 +1447,46 @@ function aplicarDatos(datos){
   } else {
     renderLista();
     document.getElementById('principal').innerHTML =
-      '<p class="vacio">Aún no hay respuestas. En cuanto un paciente responda ' +
-      'el cuestionario de seguimiento, su informe aparecerá aquí automáticamente.</p>';
+      '<p class="vacio">Aún no hay pacientes en el directorio ni respuestas. ' +
+      'Siembra el directorio foliado o espera la primera respuesta del ' +
+      'cuestionario: su informe aparecerá aquí automáticamente.</p>';
   }
 }
+function estadoBotonActualizar(actualizando){
+  var btn = document.getElementById('btnRecargar');
+  btn.disabled = !!actualizando;
+  btn.textContent = actualizando ? '↻ Actualizando…' : '↻ Actualizar';
+}
 function cargar(){
+  estadoBotonActualizar(true);
+  document.getElementById('resumenCarga').textContent = 'Actualizando…';
+  function listo(datos){
+    aplicarDatos(datos);
+    estadoBotonActualizar(false);
+  }
+  function fallo(err){
+    // Error visible sin borrar lo ya cargado: la lista y el informe
+    // actuales se quedan como están para seguir trabajando.
+    estadoBotonActualizar(false);
+    document.getElementById('resumenCarga').textContent =
+      '⚠ No se pudo actualizar (' + new Date().toLocaleTimeString('es-MX') +
+      '): ' + (err && err.message ? err.message : err) +
+      (estado.datos ? ' · Se mantiene lo ya cargado.' : '');
+    if (!estado.datos){
+      document.getElementById('principal').innerHTML =
+        '<p class="vacio">No se pudieron cargar las respuestas: ' +
+        esc(err && err.message ? err.message : err) + '</p>';
+    }
+  }
   if (typeof google !== 'undefined' && google.script){
     google.script.run
-      .withSuccessHandler(aplicarDatos)
-      .withFailureHandler(function(err){
-        document.getElementById('principal').innerHTML =
-          '<p class="vacio">No se pudieron cargar las respuestas: ' +
-          esc(err.message) + '</p>';
-      })
+      .withSuccessHandler(listo)
+      .withFailureHandler(fallo)
       .getData();
   } else {
     document.getElementById('demoBanner').style.display = 'block';
-    aplicarDatos(datosDemo());
+    // Breve pausa solo en demo para que se vea la retroalimentación.
+    setTimeout(function(){ listo(datosDemo()); }, 350);
   }
 }
 document.getElementById('buscador').addEventListener('input', renderLista);
