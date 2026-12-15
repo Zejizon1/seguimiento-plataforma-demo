@@ -132,19 +132,120 @@
     .layout{grid-template-columns:1fr}
     .grid2{grid-template-columns:1fr}
   }
+  /* Documento de impresión/PDF: solo existe en papel. La pantalla
+     de edición no se imprime; el PDF es una hoja clínica completa
+     construida en construirPrintDoc() con los textos ya editados. */
+  .print-doc{display:none}
   @media print{
-    body{background:#fff}
-    header,#demoBanner,.no-print{display:none !important}
+    @page{
+      size:letter;
+      margin:14mm 15mm 20mm;
+      @bottom-left{
+        content:"NutriSong · Al ritmo de la nutrición — Informe de seguimiento";
+        font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+        font-size:8.5pt;color:#6f625e;
+      }
+      @bottom-right{
+        content:"Página " counter(page) " de " counter(pages);
+        font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+        font-size:8.5pt;color:#6f625e;
+      }
+    }
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    html,body{background:#fff}
+    header,#demoBanner,aside.no-print{display:none !important}
     .layout{display:block;padding:0;max-width:none}
-    .panel{border:0;box-shadow:none;padding:0}
-    textarea,select{display:none !important}
-    .print-only{display:block;white-space:pre-wrap;font-size:15px;line-height:1.55;
-      border:1px solid var(--borde);border-radius:12px;padding:12px;min-height:40px}
-    .tarjeta,.pronostico,.alertas{break-inside:avoid}
-    .narrativa{border:0;padding:0}
-    .narrativa h3{display:none}
-    label.editable{font-size:15px;margin-top:18px}
-    .print-only{border:0;padding:0;min-height:0}
+    #principal.panel{border:0;box-shadow:none;padding:0;border-radius:0}
+    #principal>*:not(.print-doc){display:none !important}
+    .print-doc{display:block;color:#241f1e;font-size:11pt;line-height:1.6}
+
+    /* Encabezado de marca */
+    .pd-head{background:#141414;color:#fff;border-radius:10px;
+      padding:16px 20px;display:flex;align-items:center;gap:16px}
+    .pd-marca{font-size:26pt;font-weight:800;letter-spacing:.3px;line-height:1}
+    .pd-marca span{color:var(--coral)}
+    .pd-lema{color:#d8cfcc;font-size:9.5pt;margin-top:3px}
+    .pd-head-der{margin-left:auto;text-align:right}
+    .pd-doc-tipo{font-size:11pt;font-weight:800;letter-spacing:1.6px;
+      text-transform:uppercase}
+    .pd-doc-sub{color:#d8cfcc;font-size:9.5pt;margin-top:3px}
+    .pd-franja{height:5px;border-radius:999px;margin:10px 0 18px;
+      background:linear-gradient(90deg,var(--vino),var(--vino2),var(--coral))}
+
+    /* Paciente y datos del informe */
+    .pd-paciente{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+    .pd-paciente h1{margin:0;font-size:21pt;line-height:1.15;color:#141414}
+    .pd-folio{margin-left:auto;background:var(--coral-claro);color:var(--vino);
+      border:1px solid var(--coral);border-radius:999px;padding:4px 14px;
+      font-size:10.5pt;font-weight:800;white-space:nowrap}
+    .pd-paciente-sub{color:var(--suave);font-size:10pt;margin-top:4px}
+    table.pd-datos{width:100%;border-collapse:collapse;margin:14px 0 4px;
+      font-size:10.5pt}
+    table.pd-datos th{text-align:left;color:var(--vino);font-size:8.5pt;
+      text-transform:uppercase;letter-spacing:.8px;padding:7px 10px 2px 0;
+      border-top:1px solid var(--borde);width:25%}
+    table.pd-datos td{padding:0 10px 7px 0;vertical-align:top;width:25%}
+
+    /* Resumen ejecutivo e indicadores */
+    .pd-resumen{border:1px solid var(--borde);border-left:6px solid var(--coral);
+      background:#fffaf8;border-radius:0 10px 10px 0;padding:12px 16px;
+      margin:14px 0;break-inside:avoid}
+    .pd-resumen h2{margin:0 0 5px;font-size:9.5pt;color:var(--vino);
+      text-transform:uppercase;letter-spacing:1.2px}
+    .pd-resumen p{margin:0;font-size:11.5pt;line-height:1.55}
+    .pd-kpis{display:flex;gap:8px;margin:0 0 6px;break-inside:avoid}
+    .pd-kpi{flex:1;border:1px solid var(--borde);border-radius:10px;
+      padding:8px 6px;text-align:center}
+    .pd-kpi .v{font-size:15pt;font-weight:800;color:var(--vino);line-height:1.1}
+    .pd-kpi .v small{font-size:9pt;color:var(--suave);font-weight:700}
+    .pd-kpi .e{font-size:8pt;color:var(--suave);text-transform:uppercase;
+      letter-spacing:.5px;margin-top:2px}
+    .pd-kpi.destacado{background:var(--vino);border-color:var(--vino)}
+    .pd-kpi.destacado .v{color:#fff}
+    .pd-kpi.destacado .v small,.pd-kpi.destacado .e{color:#f3d9dc}
+
+    /* Secciones narrativas */
+    .pd-seccion{margin-top:20px}
+    .pd-seccion>h2{display:flex;align-items:baseline;gap:9px;margin:0 0 8px;
+      font-size:12.5pt;color:var(--vino);text-transform:uppercase;
+      letter-spacing:.7px;border-bottom:2px solid var(--coral);
+      padding-bottom:5px;break-after:avoid}
+    .pd-seccion>h2 .num{background:var(--vino);color:#fff;border-radius:50%;
+      width:21px;height:21px;line-height:21px;text-align:center;font-size:10pt;
+      flex:none;align-self:center}
+    .pd-seccion p{margin:0 0 9px;text-align:justify;orphans:3;widows:3}
+    .pd-seccion ol{margin:0;padding-left:22px}
+    .pd-seccion ol li{margin-bottom:7px;text-align:justify;
+      orphans:2;widows:2}
+    .pd-nota-metodo{font-size:9pt;color:var(--suave);border-top:1px dashed var(--borde);
+      padding-top:7px;margin-top:10px;text-align:left}
+
+    /* Escalas y gráfica */
+    table.pd-escalas{width:100%;border-collapse:collapse;font-size:10.5pt}
+    table.pd-escalas th{text-align:left;color:var(--suave);font-size:8.5pt;
+      text-transform:uppercase;letter-spacing:.7px;padding:5px 8px 5px 0;
+      border-bottom:2px solid var(--borde)}
+    table.pd-escalas td{padding:6px 8px 6px 0;border-bottom:1px solid var(--borde);
+      vertical-align:middle}
+    table.pd-escalas tr{break-inside:avoid}
+    .pd-barra{height:9px;background:var(--gris);border-radius:999px;
+      overflow:hidden;min-width:110px}
+    .pd-barra i{display:block;height:100%;
+      background:linear-gradient(90deg,var(--vino2),var(--coral))}
+    .pd-barra.estres i{background:linear-gradient(90deg,#e8a13a,var(--riesgo))}
+    .pd-grafica{border:1px solid var(--borde);border-radius:10px;
+      padding:12px 14px 8px;break-inside:avoid}
+    .pd-grafica .leyenda{margin-top:4px}
+
+    /* Firma y pie */
+    .pd-firma{margin-top:34px;break-inside:avoid}
+    .pd-firma .linea{width:270px;border-top:1.5px solid #141414;
+      padding-top:7px}
+    .pd-firma .nombre{font-size:12pt;font-weight:800;color:#141414}
+    .pd-firma .cargo{font-size:10pt;color:var(--suave)}
+    .pd-pie{margin-top:26px;border-top:3px solid var(--vino);padding-top:10px;
+      font-size:9pt;color:var(--suave);line-height:1.55;break-inside:avoid}
+    .pd-pie strong{color:var(--vino)}
   }
 </style>
 </head>
@@ -1451,8 +1552,15 @@ function renderInforme(){
       SECCIONES.map(function(sec){ return seccionHTML(resp, sec); }).join('') +
     '</details>' +
 
-    '<div class="firma">Lic. Jonathan Martínez Martínez — Licenciado en Nutrición · ' +
-    'NutriSong, Al ritmo de la nutrición · WhatsApp del consultorio 56 7007 7642</div>';
+    '<div class="firma no-print">Lic. Jonathan Martínez Martínez — Licenciado en Nutrición · ' +
+    'NutriSong, Al ritmo de la nutrición · WhatsApp del consultorio 56 7007 7642</div>' +
+
+    /* Hoja clínica para imprimir/PDF: oculta en pantalla, se llena
+       con los textos (editados o automáticos) al renderizar y otra
+       vez justo antes de imprimir. */
+    '<article class="print-doc" id="printDoc"></article>';
+
+  actualizarPrintDoc(p, resp);
 
   Array.prototype.forEach.call(main.querySelectorAll('.timeline button'), function(btn){
     btn.addEventListener('click', function(){
@@ -1623,15 +1731,214 @@ function generarNuevoLink(){
     'msgNuevoLink', '✓ Link personal copiado:');
 }
 
-/* Imprimir / guardar PDF: hoja limpia NutriSong vía @media print.
+/* ============================================================
+   Hoja clínica imprimible / PDF
+   Documento profesional completo, independiente de la pantalla
+   de edición: encabezado NutriSong, datos del informe, resumen
+   ejecutivo, indicadores, nota de evolución, comparación,
+   pronóstico descrito, escalas, gráfica de evolución, nota
+   profesional, acuerdos, firma y pie de contacto. Solo usa lo
+   respondido y los textos ya revisados por Jonathan; los puntos
+   internos de revisión y el anexo de respuestas nunca salen.
+   ============================================================ */
+function fechaLarga(fecha){
+  var d = fecha instanceof Date ? fecha : new Date(fecha);
+  if (isNaN(d)) return String(fecha || '');
+  return d.toLocaleDateString('es-MX',
+    {day:'numeric', month:'long', year:'numeric'});
+}
+function parrafosPrint(texto){
+  var limpio = String(texto || '').trim();
+  if (!limpio) return '<p>—</p>';
+  return limpio.split(/\n\s*\n/).map(function(bloque){
+    return '<p>' + esc(bloque.replace(/\s*\n\s*/g,' ')) + '</p>';
+  }).join('');
+}
+function acuerdosPrint(texto){
+  var lineas = String(texto || '').split('\n')
+    .map(function(l){ return l.trim(); }).filter(Boolean);
+  if (!lineas.length) return '<p>—</p>';
+  var enumeradas = lineas.filter(function(l){
+    return /^(\d+[).\-]|[-•*])\s+/.test(l);
+  }).length;
+  /* Lista numerada si el texto ya viene por acuerdos o en líneas
+     cortas; si es prosa corrida, se respeta como párrafos. */
+  if (lineas.length > 1 &&
+      (enumeradas >= Math.ceil(lineas.length / 2) ||
+       lineas.every(function(l){ return l.length <= 220; }))){
+    return '<ol>' + lineas.map(function(l){
+      return '<li>' + esc(l.replace(/^(\d+[).\-]|[-•*])\s+/,'')) + '</li>';
+    }).join('') + '</ol>';
+  }
+  return parrafosPrint(texto);
+}
+function construirPrintDoc(p, resp, textos){
+  var idx = p.respuestas.findIndex(function(r){ return r.id === resp.id; });
+  if (idx < 0) idx = p.respuestas.length - 1;
+  var previa = idx > 0 ? p.respuestas[idx-1] : null;
+  var pron = pronostico(resp, previa);
+  var tipo = campo(resp,'tipo') || 'Seguimiento';
+  var periodo = [campo(resp,'inicio'), campo(resp,'fin')]
+    .filter(Boolean).join(' al ');
+  var semana = campo(resp,'semana');
+
+  function dato(etiqueta, valor){
+    return '<th>' + esc(etiqueta) + '</th>';
+  }
+  function valorDato(valor){
+    return '<td>' + esc(valor || '—') + '</td>';
+  }
+  var datos =
+    '<table class="pd-datos">' +
+    '<tr>' + dato('Paciente') + dato('Folio') +
+      dato('Tipo de seguimiento') + dato('Informe') + '</tr>' +
+    '<tr>' + valorDato(p.nombre) + valorDato(p.folio) +
+      valorDato(tipo) +
+      valorDato((idx+1) + ' de ' + p.respuestas.length) + '</tr>' +
+    '<tr>' + dato('Periodo reportado') + dato('Semana del plan') +
+      dato('Cuestionario respondido') + dato('Informe generado') + '</tr>' +
+    '<tr>' + valorDato(periodo) + valorDato(semana) +
+      valorDato(fechaLarga(resp.timestamp)) +
+      valorDato(fechaLarga(new Date())) + '</tr></table>';
+
+  var kpis = [
+    {k:'apego', e:'Apego'}, {k:'motivacion', e:'Motivación'},
+    {k:'confianza', e:'Confianza'}, {k:'energia', e:'Energía'},
+    {k:'estres', e:'Estrés'}
+  ].map(function(item){
+    var v = numero(resp, item.k);
+    if (v === null) return '';
+    return '<div class="pd-kpi"><div class="v">' + v +
+      '<small>/10</small></div><div class="e">' + item.e + '</div></div>';
+  }).join('');
+  if (pron){
+    kpis += '<div class="pd-kpi destacado"><div class="v">' + pron.indice +
+      '<small>/10</small></div><div class="e">Continuidad · ' +
+      esc(pron.banda) + '</div></div>';
+  }
+
+  var filasEscalas = ESCALAS.map(function(e){
+    var v = numero(resp, e.k);
+    if (v === null) return '';
+    var d = previa ? delta(resp, previa, e.k) : null;
+    var cambio = '—';
+    if (d !== null && d !== 0){
+      var bueno = e.estres ? d < 0 : d > 0;
+      cambio = '<span class="delta ' + (bueno ? 'sube' : 'baja') + '">' +
+        (d > 0 ? '▲ +' : '▼ ') + d + '</span>';
+    } else if (d === 0){
+      cambio = '<span class="delta igual">Sin cambio</span>';
+    }
+    return '<tr><td><strong>' + esc(e.etiqueta) + '</strong></td>' +
+      '<td><div class="pd-barra' + (e.estres ? ' estres' : '') +
+        '"><i style="width:' + (v*10) + '%"></i></div></td>' +
+      '<td><strong>' + v + '/10</strong></td>' +
+      '<td>' + esc(mayusculaInicial(nivelEscala(v))) + '</td>' +
+      '<td>' + cambio + '</td></tr>';
+  }).join('');
+
+  function seccion(num, titulo, cuerpo){
+    return '<section class="pd-seccion"><h2><span class="num">' + num +
+      '</span>' + esc(titulo) + '</h2>' + cuerpo + '</section>';
+  }
+
+  return '' +
+    '<div class="pd-head">' +
+      '<div><div class="pd-marca">Nutri<span>Song</span></div>' +
+      '<div class="pd-lema">Al ritmo de la nutrición</div></div>' +
+      '<div class="pd-head-der">' +
+        '<div class="pd-doc-tipo">Informe de seguimiento</div>' +
+        '<div class="pd-doc-sub">Seguimiento ' + esc(tipo.toLowerCase()) +
+        ' · Lic. Jonathan Martínez Martínez</div></div></div>' +
+    '<div class="pd-franja"></div>' +
+
+    '<div class="pd-paciente"><div>' +
+      '<h1>' + esc(p.nombre) + '</h1>' +
+      '<div class="pd-paciente-sub">Informe de evolución y apego al plan ' +
+      'de alimentación, elaborado a partir del cuestionario de ' +
+      'seguimiento del paciente y revisado por su nutriólogo.</div></div>' +
+      (p.folio ? '<div class="pd-folio">Folio ' + esc(p.folio) + '</div>' : '') +
+    '</div>' +
+    datos +
+
+    '<div class="pd-resumen"><h2>Resumen del periodo</h2><p>' +
+      esc(resumenEjecutivo(resp, previa, pron)) + '</p></div>' +
+    (kpis ? '<div class="pd-kpis">' + kpis + '</div>' : '') +
+
+    seccion(1, 'Nota de evolución del periodo',
+      parrafosPrint(textos.evolucion)) +
+    seccion(2, 'Comparación con el periodo anterior',
+      parrafosPrint(textos.comparacion)) +
+    seccion(3, 'Pronóstico de continuidad',
+      parrafosPrint(textos.pronostico) +
+      (pron
+        ? '<p class="pd-nota-metodo">Índice de continuidad ' + pron.indice +
+          '/10 (' + esc(pron.banda.toLowerCase()) + '), calculado con ' +
+          esc(pron.cobertura) + ' del autorreporte: apego 30 %, ' +
+          'motivación 20 %, confianza 20 %, satisfacción 10 %, energía ' +
+          '10 % y estrés invertido 10 %. Es una lectura de seguimiento ' +
+          'para orientar el apoyo, no un diagnóstico clínico.</p>'
+        : '')) +
+    seccion(4, 'Escalas del periodo',
+      filasEscalas
+        ? '<table class="pd-escalas"><tr><th>Escala</th><th>Nivel</th>' +
+          '<th>Valor</th><th>Lectura</th><th>Vs. anterior</th></tr>' +
+          filasEscalas + '</table>'
+        : '<p>En este periodo no se respondieron escalas.</p>') +
+    seccion(5, 'Evolución entre informes',
+      idx > 0
+        ? '<div class="pd-grafica">' +
+            graficaEvolucion(p.respuestas.slice(0, idx+1)) + '</div>' +
+            '<p class="pd-nota-metodo">Trayectoria de apego, motivación, ' +
+            'energía y confianza del primer informe a este periodo. La ' +
+            'lectura clínica de la tendencia está en la comparación ' +
+            'del apartado 2.</p>'
+        : '<p>Este es el primer informe de seguimiento registrado; la ' +
+          'gráfica de evolución se incorporará a partir del siguiente ' +
+          'periodo, cuando exista un punto de comparación.</p>') +
+    seccion(6, 'Nota profesional',
+      parrafosPrint(textos.nota)) +
+    seccion(7, 'Acuerdos para el siguiente periodo',
+      acuerdosPrint(textos.acuerdos)) +
+
+    '<div class="pd-firma"><div class="linea">' +
+      '<div class="nombre">Lic. Jonathan Martínez Martínez</div>' +
+      '<div class="cargo">Licenciado en Nutrición · NutriSong</div>' +
+    '</div></div>' +
+
+    '<div class="pd-pie">' +
+      '<strong>NutriSong — Al ritmo de la nutrición</strong> · ' +
+      'Ixtapaluca, Estado de México · WhatsApp del consultorio ' +
+      '56 7007 7642 · nutrisong.alritmodelanutricion@gmail.com<br>' +
+      'Documento confidencial de seguimiento nutricional, elaborado ' +
+      'con base en el autorreporte del paciente y revisado por el ' +
+      'Lic. Jonathan Martínez Martínez. No sustituye la consulta ' +
+      'presencial ni la valoración médica; ante cualquier síntoma, ' +
+      'comunícate con el consultorio.' +
+    '</div>';
+}
+/* Llena la hoja imprimible con los textos tal como están en los
+   editores (editados por Jonathan o automáticos si no tocó nada). */
+function actualizarPrintDoc(p, resp){
+  var destino = document.getElementById('printDoc');
+  if (!destino) return;
+  function valor(id){ 
+    var el = document.getElementById(id);
+    return el ? el.value : '';
+  }
+  destino.innerHTML = construirPrintDoc(p, resp, {
+    evolucion: valor('txtEvolucion'),
+    comparacion: valor('txtComparacion'),
+    pronostico: valor('txtPronostico'),
+    nota: valor('txtNota'),
+    acuerdos: valor('txtAcuerdos')
+  });
+}
+
+/* Imprimir / guardar PDF: hoja clínica completa vía @media print.
    El título del documento sugiere el nombre del archivo PDF. */
 function imprimirInforme(paciente, resp){
-  ['txtEvolucion','txtComparacion','txtPronostico','txtNota','txtAcuerdos']
-    .forEach(function(id){
-      var destino = document.getElementById('print-' + id);
-      if (destino) destino.textContent =
-        document.getElementById(id).value || '—';
-    });
+  actualizarPrintDoc(paciente, resp);
   var tituloOriginal = document.title;
   var fecha = String(resp.timestamp).substring(0,10);
   document.title = 'Informe NutriSong - ' + paciente.nombre + ' - ' + fecha;
